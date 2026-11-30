@@ -189,9 +189,9 @@ svg text{font-family:"Nunito",sans-serif}
       <aside class="side">
         <div class="sheet ctl">
           <label for="sx"><span>x 的标准差 <span class="sym cx">σx</span></span><output id="sxOut" class="cx">1.50</output></label>
-          <input type="range" id="sx" min="0.3" max="2" step="0.05" value="1.5">
+          <input type="range" id="sx" min="0.3" max="1.8" step="0.05" value="1.5">
           <label for="sy"><span>y 的标准差 <span class="sym cy">σy</span></span><output id="syOut" class="cy">1.00</output></label>
-          <input type="range" id="sy" min="0.3" max="2" step="0.05" value="1">
+          <input type="range" id="sy" min="0.3" max="1.8" step="0.05" value="1">
           <label for="rho"><span>相关系数 <span class="sym cr">ρ</span></span><output id="rhoOut">0.60</output></label>
           <input type="range" id="rho" min="-0.95" max="0.95" step="0.01" value="0.6">
           <label for="cnt"><span>点数 <span class="sym">n</span></span><output id="cntOut">200</output></label>
@@ -319,8 +319,9 @@ svg text{font-family:"Nunito",sans-serif}
       <p><b>图 2</b>：先生成一组标准正态随机数 zᵢ = (z₁, z₂)（Box–Muller 方法，随机数生成器和“过拟合”页相同），再用变换 xᵢ = L zᵢ 得到点，其中</p>
       <div class="math">L = [ σx　0 ; ρσy　σy√(1−ρ²) ]，满足 L Lᵀ = Σ（Cholesky 分解）</div>
       <p>也就是 x = σx z₁，y = ρσy z₁ + σy√(1−ρ²) z₂。</p>
-      <p><b>实现上的取舍：</b>为了让拖动滑块时点云连续变化，而不是每次都换一批点，程序固定了一组 z，只改变 L。在这种构造下，x 坐标只依赖 σx，所以拖动 ρ 时 x 的直方图完全不动；y 的直方图会有很小的变化，那是这组有限样本的抽样波动，真实的 y 边缘分布（黑色细线）并没有变。程序预先生成 1000 个 z，点数为 n 时取前 n 个；“换一组点”会换一个随机种子。超出 [−6, 6] 的点不画出来，但仍参与所有计算。</p>
-      <p>边缘直方图的箱宽固定为 0.4，范围 [−6, 6]，纵轴是密度（频数 ÷ (n × 箱宽)），这样才能和密度曲线对齐。纵轴的刻度只随 σ 变化，不随数据变化，所以拖动 ρ 时密度曲线的位置不动；偶尔超出顶部的箱子会被截断。</p>
+      <p><b>实现上的取舍：</b>为了让拖动滑块时点云连续变化，而不是每次都换一批点，程序固定了一组 z，只改变 L。在这种构造下，x 坐标只依赖 σx，所以拖动 ρ 时 x 的直方图完全不动；y 的直方图会有很小的变化，那是这组有限样本的抽样波动，真实的 y 边缘分布（黑色细线）并没有变。程序预先生成 1000 个 z，点数为 n 时取前 n 个；“换一组点”会随机换一个种子。超出 [−4.5, 4.5] 的点不画出来，但仍参与所有计算。</p>
+      <p><b>默认的那组点是挑过的</b>（种子 25）：在默认参数、n = 200 时，1σ、2σ 椭圆内的占比分别是 39.5% 和 85.0%，和理论值 39.3%、86.5% 相差不到 2 个百分点，样本协方差矩阵 S 的各项和 Σ 的相对误差也都在 4% 以内，方便一打开就看清现象。点“换一组点”之后就是真正随机的样本，数值会离理论值远一些，这是正常的抽样波动。</p>
+      <p>边缘直方图的箱宽固定为 0.45，范围 [−4.5, 4.5]（共 20 个箱子），纵轴是密度（频数 ÷ (n × 箱宽)），这样才能和密度曲线对齐。纵轴的刻度只随 σ 变化，不随数据变化，所以拖动 ρ 时密度曲线的位置不动；偶尔超出顶部的箱子会被截断。</p>
       <p><b>图 1</b>：两组独立的固定随机样本（种子不同），各 300 个点，σx = σy = 1；左边 ρ = 0.8，右边 ρ = 0。这两组种子是挑过的，让样本标准差和样本相关系数都接近设定值，方便看清现象。直方图箱宽 0.5。</p>
       <p><b>图 3</b>：12 个点，σx = σy = 1，按所选预设的 ρ 用同样的方法生成。12 个点的样本相关系数波动很大，所以程序会从当前种子开始往后试，选第一组样本相关系数与预设 ρ 相差不到 0.12、且都在框内的点。之后由你自由拖动，不再假设来自正态分布。</p>
       <p>1σ、2σ 椭圆内的占比，用的是<b>真实的 Σ</b>（不是样本 S）判断。</p>
@@ -419,9 +420,9 @@ document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{guess=b.dataset.
 
 // ── 图 2：主实验 ──
 const DEF={sx:1.5,sy:1,rho:.6,n:200,showEll:true,showMarg:true,showAxes:true};
-const SEED0=20261130;
+const SEED0=25; // 挑过的默认种子：n = 200 时覆盖率和 S 都接近理论值（见“数据从哪里来”）
 let st={...DEF},seed=SEED0,Z=gaussPairs(seed,1000),P=[],S=null,rhoTouched=false,hl=null;
-const plot=$('plot'),RNG=6;
+const plot=$('plot'),RNG=4.5;
 
 function compute(){P=Z.slice(0,st.n).map(z=>toPoint(z,st.sx,st.sy,st.rho));S=sampleStats(P)}
 
@@ -431,27 +432,29 @@ function layout(){const W=plot.clientWidth,small=W<520,mg=small?40:68,gap=small?
 
 function drawMain(){const Lo=layout();if(!Lo.W)return;const {s,mg,gap,x0,y0,Mt,small}=Lo,{sx,sy,rho}=st;
   if(Math.abs(plot.clientHeight-Lo.H)>1)plot.style.height=Lo.H+'px';
-  const X=v=>x0+(v+RNG)/(2*RNG)*s,Y=v=>y0+(RNG-v)/(2*RNG)*s,ticks=[-6,-4,-2,0,2,4,6];
+  const X=v=>x0+(v+RNG)/(2*RNG)*s,Y=v=>y0+(RNG-v)/(2*RNG)*s,ticks=[-4,-2,0,2,4];
   const ax=axes(sx,sy,rho),circ=isCircle(sx,sy,rho);
-  // 边缘直方图（箱宽 0.4，范围 [−6, 6]）；纵轴刻度只随 σ 变化
-  const lo=-6,w=.4,nb=30,Dx=histo(P.map(p=>p.x),lo,w,nb),Dy=histo(P.map(p=>p.y),lo,w,nb),topX=1.3*pdf(0,sx),topY=1.3*pdf(0,sy);
+  // 边缘直方图（箱宽 0.45，范围 [−4.5, 4.5]，20 个箱子）；纵轴刻度只随 σ 变化
+  const lo=-RNG,w=.45,nb=20,Dx=histo(P.map(p=>p.x),lo,w,nb),Dy=histo(P.map(p=>p.y),lo,w,nb),topX=1.3*pdf(0,sx),topY=1.3*pdf(0,sy);
   const hb=Mt+mg,Hx=d=>Math.min(d/topX,1)*(mg-2),xr=x0+s+gap,Hy=d=>Math.min(d/topY,1)*(mg-2);
   let cx='',cy='';for(let i=0;i<=240;i++){const v=-RNG+2*RNG*i/240;cx+=(i?'L':'M')+X(v).toFixed(1)+' '+(hb-Hx(pdf(v,sx))).toFixed(1);cy+=(i?'L':'M')+(xr+Hy(pdf(v,sy))).toFixed(1)+' '+Y(v).toFixed(1)}
   const ell=k=>'M'+ellipsePts(k,sx,sy,rho).map(p=>X(p.x).toFixed(1)+' '+Y(p.y).toFixed(1)).join('L')+'Z';
-  const ellTop=k=>{const E=ellipsePts(k,sx,sy,rho);return E.reduce((a,b)=>b.y>a.y?b:a)};
+  // 椭圆标签：2σ 放在 2σ 椭圆最高点的上方，1σ 放在 1σ 椭圆最低点的下方，两者之间至少隔着 3 倍 1σ 半高，不会重叠；超出框时收回框内
+  const ellExt=(k,top)=>{const E=ellipsePts(k,sx,sy,rho);return E.reduce((a,b)=>(top?b.y>a.y:b.y<a.y)?b:a)};
+  const clampX=v=>Math.max(x0+4,Math.min(x0+s-22,v)),clampY=v=>Math.max(y0+14,Math.min(y0+s-6,v));
   // 主轴：画到 2σ 椭圆外约 10%
   const u=[Math.cos(ax.theta),Math.sin(ax.theta)],a1=2.2*Math.sqrt(ax.l1),a2=2.2*Math.sqrt(ax.l2);
   const axisLine=(dx,dy,len)=>`<line x1="${X(-dx*len)}" y1="${Y(-dy*len)}" x2="${X(dx*len)}" y2="${Y(dy*len)}"/>`;
   // 夹角弧（悬停协方差项时显示）
   const Ra=Math.max(34,s*.13),th=ax.theta,ex=X(0)+Ra*Math.cos(th),ey=Y(0)-Ra*Math.sin(th),lx=X(0)+(Ra+16)*Math.cos(th/2),ly=Y(0)-(Ra+16)*Math.sin(th/2);
   const angTxt=circ?'圆，没有确定的长轴':`θ = ${f1(th*DEG)}°`;
-  const t1=ellTop(1),t2=ellTop(2),fs=small?11:12;
+  const t1=ellExt(1,false),t2=ellExt(2,true),fs=small?11:12;
   plot.innerHTML=`<defs>${rough}<clipPath id="clM"><rect x="${x0}" y="${y0}" width="${s}" height="${s}"/></clipPath>
    <marker id="arT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="var(--teal)"/></marker>
    <marker id="arO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="var(--ochre)"/></marker></defs>
   <g filter="url(#rough)" stroke="var(--line)" stroke-width="1.2" fill="none">${ticks.map(v=>`<line x1="${x0}" x2="${x0+s}" y1="${Y(v)}" y2="${Y(v)}" ${v?'stroke-dasharray="2 6"':''}/><line y1="${y0}" y2="${y0+s}" x1="${X(v)}" x2="${X(v)}" ${v?'stroke-dasharray="2 6"':''}/>`).join('')}<rect x="${x0}" y="${y0}" width="${s}" height="${s}" rx="5"/></g>
   <g fill="var(--muted)" font-size="${fs}">${ticks.map(v=>`<text x="${X(v)}" y="${y0+s+16}" text-anchor="middle">${tick(v)}</text><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${tick(v)}</text>`).join('')}
-   <text x="${x0+s+6}" y="${y0+s+16}" text-anchor="start" font-weight="700">x</text><text x="${x0-6}" y="${y0-8}" text-anchor="end" font-weight="700">y</text></g>
+   <text x="${x0+s+6}" y="${y0+s+16}" text-anchor="start" font-weight="700">x</text><text x="${x0-6}" y="${y0-4}" text-anchor="end" font-weight="700">y</text></g>
   <g class="hl g-pts" clip-path="url(#clM)" fill="var(--plum)" fill-opacity=".5">${P.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3"/>`).join('')}</g>
   ${st.showMarg?`<g class="hl g-hx"><g fill="var(--teal)" fill-opacity=".5" stroke="var(--teal)" stroke-width=".7">${Dx.map((d,i)=>d?`<rect x="${X(lo+i*w)+.4}" y="${hb-Hx(d)}" width="${X(lo+(i+1)*w)-X(lo+i*w)-.8}" height="${Hx(d)}"/>`:'').join('')}</g>
      <path d="${cx}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${x0}" x2="${x0+s}" y1="${hb}" y2="${hb}" stroke="var(--muted)" stroke-width=".8"/></g>
@@ -459,7 +462,7 @@ function drawMain(){const Lo=layout();if(!Lo.W)return;const {s,mg,gap,x0,y0,Mt,s
      <path d="${cy}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${xr}" x2="${xr}" y1="${y0}" y2="${y0+s}" stroke="var(--muted)" stroke-width=".8"/></g>`:''}
   ${st.showAxes&&!circ?`<g class="hl g-axes" clip-path="url(#clM)" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="5 5">${axisLine(u[0],u[1],a1)}${axisLine(-u[1],u[0],a2)}</g>`:''}
   ${st.showEll?`<g class="hl g-ell" clip-path="url(#clM)" fill="none" stroke="var(--plum)" stroke-width="2.4"><path d="${ell(1)}"/><path d="${ell(2)}" stroke-dasharray="8 6"/>
-     <g fill="var(--plum)" stroke="none" font-size="${fs+1}" font-weight="700"><text class="halo" x="${X(t1.x)+4}" y="${Y(t1.y)-5}">1σ</text><text class="halo" x="${X(t2.x)+4}" y="${Y(t2.y)-5}">2σ</text></g></g>`:''}
+     </g><g class="hl g-ell" fill="var(--plum)" font-size="${fs+1}" font-weight="700"><text class="halo" id="lab1" x="${clampX(X(t1.x)+4)}" y="${clampY(Y(t1.y)+15)}">1σ</text><text class="halo" id="lab2" x="${clampX(X(t2.x)+4)}" y="${clampY(Y(t2.y)-5)}">2σ</text></g>`:''}
   <g class="hl g-ang">${circ?`<text class="halo" x="${X(0)+8}" y="${Y(0)-10}" font-size="13" fill="var(--plum)" font-weight="700">${angTxt}</text>`:
      `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)+Ra*1.35}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1.2"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)+Ra*1.35*Math.cos(th)}" y2="${Y(0)-Ra*1.35*Math.sin(th)}" stroke="var(--plum)" stroke-width="1.6"/>
      <path d="M${X(0)+Ra} ${Y(0)}A${Ra} ${Ra} 0 0 ${th>0?0:1} ${ex} ${ey}" fill="none" stroke="var(--plum)" stroke-width="2.2"/>
@@ -506,7 +509,7 @@ function syncCtl(){for(const k of['sx','sy','rho'])$(k).value=st[k];$('cnt').val
 for(const [id,key] of [['sx','sx'],['sy','sy'],['rho','rho'],['cnt','n']])
   $(id).addEventListener('input',e=>{st[key]=Number(e.target.value);if(key==='rho')rhoTouched=true;syncCtl();schedule()});
 for(const k of['showEll','showMarg','showAxes'])$(k).addEventListener('change',e=>{st[k]=e.target.checked;schedule()});
-$('resample').onclick=()=>{seed=(seed*7919+13)%1000003;Z=gaussPairs(seed,1000);schedule()};
+$('resample').onclick=()=>{seed=1+Math.floor(Math.random()*2e9);Z=gaussPairs(seed,1000);schedule()};
 $('reset').onclick=()=>{st={...DEF};seed=SEED0;Z=gaussPairs(seed,1000);syncCtl();schedule()};
 
 // 矩阵项与图的联动：鼠标悬停、键盘聚焦、触屏点按（点别处取消）
@@ -524,6 +527,16 @@ function pick(startSeed,rho){for(let s=startSeed;s<startSeed+500;s++){const pts=
     if(Math.abs(r-rho)<.12&&pts.every(p=>Math.abs(p.x)<2.8&&Math.abs(p.y)<2.8))return{seed:s,pts}}
   return{seed:startSeed,pts:gaussPairs(startSeed,12).map(z=>toPoint(z,1,1,rho))}}
 function gen3(start){const g=pick(start,rho3);seed3=g.seed;P3=g.pts;hist3=[];hov=null}
+// 均值点标签：在均值点周围的一圈候选位置里，选离所有点最远（且在框内）的一个，垫一层纸色底；标签画在点的下层，万一挨得很近也不会盖住点
+function meanLab(mx,my){const cx=X3(mx),cy=Y3(my),w=40,h=16,C=[];
+  for(const g of [6,14,24])C.push([g+2,g-4],[g+2,-g-h+4],[-g-2-w,g-4],[-g-2-w,-g-h+4],[-w/2,g+2],[-w/2,-g-2-h],[g+4,-h/2],[-g-4-w,-h/2]);
+  let best=C[0],bs=-Infinity;
+  for(const [dx,dy] of C){const bx=cx+dx,by=cy+dy;
+    if(bx<m3.l+2||bx+w>m3.l+s3-2||by<m3.t+2||by+h>m3.t+s3-2)continue;
+    let sc=Infinity;for(const p of P3){const px=X3(p.x),py=Y3(p.y),ddx=Math.max(bx-px,0,px-bx-w),ddy=Math.max(by-py,0,py-by-h);sc=Math.min(sc,Math.hypot(ddx,ddy))}
+    if(sc>bs){bs=sc;best=[dx,dy]}}
+  const bx=cx+best[0],by=cy+best[1];
+  return`<rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="3" fill="var(--paper)" fill-opacity=".85"/><text x="${bx+w/2}" y="${by+12}" text-anchor="middle" font-size="12" fill="var(--muted)">(x̄, ȳ)</text>`}
 const X3=v=>m3.l+(v+R3)/(2*R3)*s3,Y3=v=>m3.t+(R3-v)/(2*R3)*s3,iX3=px=>(px-m3.l)/s3*2*R3-R3,iY3=py=>R3-(py-m3.t)/s3*2*R3;
 function drawF3(){W3=f3.clientWidth;const H=f3.clientHeight;if(!W3)return;s3=Math.min(W3-m3.l-m3.r,H-m3.t-m3.b);
   const st3=sampleStats(P3),{mx,my}=st3,n=P3.length,prod=P3.map(p=>(p.x-mx)*(p.y-my));
@@ -539,8 +552,8 @@ function drawF3(){W3=f3.clientWidth;const H=f3.clientHeight;if(!W3)return;s3=Mat
   <g clip-path="url(#cl3)">${P3.map(rect).join('')}
    <g stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="5 4"><line x1="${m3.l}" x2="${m3.l+s3}" y1="${Y3(my)}" y2="${Y3(my)}"/><line y1="${m3.t}" y2="${m3.t+s3}" x1="${X3(mx)}" x2="${X3(mx)}"/></g>
    <g font-size="18" font-weight="700">${cs.map(([x,y,t])=>`<text x="${X3(x)}" y="${Y3(y)}" text-anchor="middle" fill="${t==='+'?'var(--plum)':'var(--rose)'}">${t}</text>`).join('')}</g>
-   <g fill="var(--ink)" stroke="var(--paper)" stroke-width="1.2">${P3.map((p,i)=>`<circle cx="${X3(p.x)}" cy="${Y3(p.y)}" r="${i===hov?6.5:5}"/>`).join('')}</g>
-   <g><circle cx="${X3(mx)}" cy="${Y3(my)}" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/><text class="halo" x="${X3(mx)+7}" y="${Y3(my)+16}" font-size="12" fill="var(--muted)">(x̄, ȳ)</text></g>${lab}</g>`;
+   ${meanLab(mx,my)}<g fill="var(--ink)" stroke="var(--paper)" stroke-width="1.2">${P3.map((p,i)=>`<circle cx="${X3(p.x)}" cy="${Y3(p.y)}" r="${i===hov?6.5:5}"/>`).join('')}</g>
+   <g><circle cx="${X3(mx)}" cy="${Y3(my)}" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/></g>${lab}</g>`;
   const sxy=(Ap-An)/(n-1);
   $('ap').textContent=Ap.toFixed(2);$('an').textContent=An.toFixed(2);$('sxy3').textContent=f2(st3.sxy);$('r3').textContent=f2(st3.r);
   const tot=Ap+An||1;$('balP').style.width=(Ap/tot*100)+'%';$('balN').style.width=(An/tot*100)+'%';
