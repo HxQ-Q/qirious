@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="d">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协方差椭圆 · Qirious</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500&family=Nunito:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安静、个人、带点好奇心的个人实验网站 Qirious
+   IDEA: 一团点的形状：边缘分布只是“影子”，协方差补上第三个数，画出来是椭圆
+   PICTURE: 散点 + 等高线椭圆 + 两侧边缘分布，占据首屏主体
+   COLOUR and TYPE: 雾紫（专题色、椭圆、协方差）/ 青灰（x 方向）/ 赭黄（y 方向）/ 灰玫瑰（负乘积）
+   LAYOUT: 标题 → 先猜 → 大图 + 侧栏 → 解释 → 乘积矩形小实验 → 深入 */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F3EC,#1F1D1B);--paper:light-dark(#FFFDF9,#292724);--ink:light-dark(#2F2C28,#ECE5D8);
+--muted:light-dark(#716B62,#A9A195);--line:light-dark(#E3DCD0,#403C37);
+--sage:light-dark(#86A887,#9DB29C);--rose:light-dark(#C98B80,#D49C94);--plum:light-dark(#7E72A8,#AFA5D0);--ochre:light-dark(#D2A65C,#D7B97E);--teal:light-dark(#74A3A0,#9DBAB8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.7 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.28;mix-blend-mode:multiply;
+background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25 0 0 0 0 .22 0 0 0 0 .18 0 0 0 .45 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body::before{mix-blend-mode:screen;opacity:.12}}
+:root[data-theme=dark] body::before{mix-blend-mode:screen;opacity:.12}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{position:relative;overflow:hidden;padding-bottom:12px}
+header svg.wash{position:absolute;inset:-40px -10% auto auto;width:min(760px,95vw);height:300px;opacity:.55;pointer-events:none}
+h1{font:700 clamp(27px,3.4vw,40px)/1.15 "Noto Serif SC",serif;margin:.2em 0 .35em;text-wrap:balance;position:relative}
+h2{font:700 clamp(20px,2vw,24px)/1.25 "Noto Serif SC",serif;margin:0 0 .6em}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:clamp(20px,3vw,36px)}
+.word{font:700 26px/1 "Nunito",sans-serif;letter-spacing:.01em;color:var(--ink);text-decoration:none}.word b{color:var(--rose);font-weight:800}
+.who{text-decoration:none;min-height:36px;display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);padding:3px 12px 3px 3px;border-radius:999px;background:var(--paper);border:.5px solid var(--line)}
+.who i{font:normal 600 13px "Noto Serif SC",serif;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:light-dark(#CEC6E4,#5C5384);color:light-dark(#4A4070,#EEE9FA)}
+.kicker{font:600 20px "Caveat",cursive;color:var(--rose);position:relative}
+.lede{max-width:62ch;color:var(--muted);margin:0;position:relative}
+.guess{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0 0 16px}
+.guess b{font-weight:500}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--plum);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+.sheet{background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -22px rgba(90,70,50,.28);padding:14px}
+.hint{font:500 19px "Caveat",cursive;color:var(--muted);padding:2px 6px}
+.side{display:grid;gap:16px}
+.ctl label{display:flex;justify-content:space-between;font-size:15px;margin-bottom:2px}
+.ctl output{font:700 22px/1 "Caveat",cursive;color:var(--plum)}
+.ctl .cx,.ctl output.cx{color:var(--teal)}.ctl .cy,.ctl output.cy{color:var(--ochre)}.ctl .cr{color:var(--plum)}
+.ctl label .sym{font-family:"Nunito",sans-serif;font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--plum);margin:0}
+input#sx{accent-color:var(--teal)}input#sy{accent-color:var(--ochre)}
+.toggles{display:grid;gap:4px;margin:6px 0 10px}
+.toggles label{display:flex;justify-content:flex-start;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer;margin:0}
+.toggles input{width:20px;height:20px;accent-color:var(--plum)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num{border-radius:14px;padding:10px 12px;background:var(--bg)}
+.num span{display:block;font-size:13px;color:var(--muted)}
+.num strong{font:700 34px/1.1 "Caveat",cursive;white-space:nowrap}
+.num small{display:block;font-size:12.5px;color:var(--muted)}
+.cap{font-size:13px;color:var(--muted);margin:4px 2px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.cols p{margin:0 0 .8em;max-width:68ch}
+#insight{font-size:16px;border-left:3px solid var(--plum);padding:4px 0 4px 14px;margin:0 0 1.2em}
+#insight p{margin:0 0 .5em}
+details{border-top:1.5px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:500;min-height:32px}
+details p,details li{max-width:72ch}
+.math{font-family:"Noto Serif SC",serif;background:var(--bg);border-radius:12px;padding:10px 14px;overflow-x:auto;white-space:nowrap;margin:.4em 0 .8em}
+.nextgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.nx{display:block;background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink);text-decoration:none}.nx.plan{background:transparent;border-style:dashed}.nx:hover{border-color:var(--muted)}
+.nx small{display:block;margin-top:6px;padding-top:6px;border-top:.5px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--muted)}
+.nextsec+.nextsec{margin-top:28px}
+.nx span{display:block;font-size:13px;color:var(--muted)}.nx em{display:block;font-style:normal;font:600 20px "Caveat",cursive;color:var(--plum)}
+footer{color:var(--muted);font-size:14px}
+.figcap{display:none}
+svg text{font-family:"Nunito",sans-serif}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+
+/* 图 1：两团点 */
+.f1{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:780px}
+@media(max-width:560px){.f1{grid-template-columns:1fr;max-width:380px}}
+.f1 .sq{position:relative;aspect-ratio:1}.f1 .sq>svg,.hbox>svg{position:absolute;inset:0;width:100%;height:100%}
+.f1 h3{font:500 14px "Noto Sans SC";color:var(--muted);margin:0 0 2px 4px}
+.hbox{position:relative;height:84px}
+.hbox.locked svg{filter:blur(5px);opacity:.5}
+.hbox .lock{display:none;position:absolute;inset:0;place-items:center;text-align:center;font:500 20px "Caveat",cursive;color:var(--muted)}
+.hbox.locked .lock{display:grid}
+.f1 .sxv{font-size:14px;color:var(--muted);margin:2px 4px 0;min-height:1.7em}
+.f1 .sxv b{font:600 16px "Nunito";color:var(--teal)}
+
+/* 图 2：主实验 */
+#plot{display:block;width:100%;height:420px}
+#plot .hl{transition:opacity .2s}
+#plot[data-hl] .hl{opacity:.13}
+#plot[data-hl=x] .g-hx,#plot[data-hl=x] .g-rx,#plot[data-hl=y] .g-hy,#plot[data-hl=y] .g-ry,#plot[data-hl=xy] .g-ell,#plot[data-hl=xy] .g-ang{opacity:1}
+#plot .g-ang{display:none}#plot[data-hl=xy] .g-ang{display:inline}
+.tease{font-size:13px;color:var(--muted);padding:2px 6px 0}.tease a{color:var(--plum)}
+.matbox{display:grid;gap:4px}
+.matbox .ttl{font-size:13.5px;color:var(--muted)}
+.matrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.matrow .lhs{font:600 18px "Nunito"}
+.mat{position:relative;display:grid;grid-template-columns:auto auto;gap:2px 6px;padding:2px 10px}
+.mat::before,.mat::after{content:"";position:absolute;top:0;bottom:0;width:7px;border:1.5px solid var(--ink)}
+.mat::before{left:0;border-right:0;border-radius:4px 0 0 4px}.mat::after{right:0;border-left:0;border-radius:0 4px 4px 0}
+.mat span{font:700 18px/1.5 "Nunito";text-align:right;min-width:4.2ch;padding:0 4px;border-radius:6px;font-variant-numeric:tabular-nums}
+.mat [data-h]{cursor:help;min-height:28px}
+.mat .x{color:var(--teal)}.mat .y{color:var(--ochre)}.mat .xy{color:var(--plum)}
+.mat span.on{background:var(--bg)}
+.matnote{font-size:13px;color:var(--muted);margin:2px 0 0}
+.matrow .rr{font-size:14px;color:var(--muted)}.matrow .rr b{font:600 16px "Nunito";color:var(--plum)}
+:root[data-style=d] .num strong.sm{font-size:19px;white-space:normal;line-height:1.3}
+
+/* 图 3：乘积矩形 */
+.lab3{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.lab3{grid-template-columns:minmax(0,1fr)}}
+.f3box{position:relative;aspect-ratio:1;touch-action:none;max-width:560px}.f3box>svg{position:absolute;inset:0;width:100%;height:100%}
+.bal{display:flex;height:16px;border-radius:4px;overflow:hidden;background:var(--bg);margin:6px 0 2px}
+.bal i{display:block;height:100%}.bal .p{background:var(--plum);opacity:.75}.bal .n{background:var(--rose);opacity:.75}
+.ballab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+#f3say{font-size:15px;margin:10px 0 0}
+.num.p strong{color:var(--plum)}.num.n strong{color:var(--rose)}
+.mini{display:grid;grid-template-columns:minmax(0,240px) 1fr;gap:16px;align-items:center}
+@media(max-width:560px){.mini{grid-template-columns:1fr}}
+.mini .sq{position:relative;aspect-ratio:1;max-width:240px}.mini .sq>svg{position:absolute;inset:0;width:100%;height:100%}
+
+:root[data-style=d] h1{font-weight:600}
+:root[data-style=d] h2{font-weight:600;border-top:.5px solid var(--line);padding-top:12px}
+:root[data-style=d] .sheet{border-radius:10px;box-shadow:0 1px 2px rgba(90,70,50,.06);border:.5px solid var(--line)}
+:root[data-style=d] .num{border-radius:8px}
+:root[data-style=d] .num strong{font:600 26px/1.1 "Nunito",sans-serif}
+:root[data-style=d] .ctl output{font:600 20px/1.1 "Nunito",sans-serif}
+:root[data-style=d] button,:root[data-style=d] .nx{border-radius:8px}
+:root[data-style=d] .figcap{display:block;font-size:13px;color:var(--muted);padding:6px 6px 0}
+:root[data-style=d] .figcap b{color:var(--ink);font-weight:500}
+:root[data-style=d] .hint{font:400 13px "Noto Sans SC";padding-top:4px}
+@media(prefers-reduced-motion:reduce){#plot .hl{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="wash" viewBox="0 0 760 300" aria-hidden="true">
+    <defs><filter id="wc" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="7"/><feDisplacementMap in="SourceGraphic" scale="70"/><feGaussianBlur stdDeviation="6"/></filter></defs>
+    <g filter="url(#wc)"><ellipse cx="520" cy="130" rx="210" ry="80" fill="var(--plum)" opacity=".38" transform="rotate(-22 520 130)"/><ellipse cx="330" cy="95" rx="130" ry="58" fill="var(--teal)" opacity=".35" transform="rotate(14 330 95)"/><ellipse cx="660" cy="215" rx="120" ry="52" fill="var(--ochre)" opacity=".32" transform="rotate(-35 660 215)"/></g>
+  </svg>
+  <div class="wrap">
+    <nav class="nav"><a class="word" href="../index.html"><b>Qi</b>rious</a><a class="who" href="../me.html"><i>淇</i>淇思工坊</a></nav>
+    <div class="kicker" id="kicker">多元统计</div>
+    <h1>一团点的“形状”<br>能用什么来描述？</h1>
+    <p class="lede">一个数的分散程度，用方差就能描述。可两个变量放在一起时，点会聚成一团，有的圆、有的扁、有的斜着。只看横向和纵向各自有多分散，够不够描述这个形状？</p>
+  </div>
+</header>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap">
+    <h2>先猜一下</h2>
+    <div class="guess" role="group" aria-label="先猜一下">
+      <b>先猜一下：</b>哪一团点在横向更分散？
+      <button data-g="left">左边更分散</button><button data-g="right">右边更分散</button><button data-g="same">差不多一样</button>
+    </div>
+    <div class="sheet" style="max-width:812px">
+      <div class="f1">
+        <div><h3>左边这团</h3><div class="sq"><svg id="f1L" role="img" aria-label="左边一团 300 个点，明显向右上倾斜"></svg></div>
+          <div class="hbox locked" id="h1Lbox"><svg id="h1L" role="img" aria-label="左边这团点在 x 方向的直方图"></svg><div class="lock">先猜一下，再揭晓</div></div>
+          <p class="sxv" id="sxL"></p></div>
+        <div><h3>右边这团</h3><div class="sq"><svg id="f1R" role="img" aria-label="右边一团 300 个点，大致呈圆形"></svg></div>
+          <div class="hbox locked" id="h1Rbox"><svg id="h1R" role="img" aria-label="右边这团点在 x 方向的直方图"></svg><div class="lock">先猜一下，再揭晓</div></div>
+          <p class="sxv" id="sxR"></p></div>
+      </div>
+      <div class="figcap"><b>图 1</b>　两团各 300 个点。猜一猜：哪一团在横向（x 方向）更分散？</div>
+      <div class="hint">散点下方是 x 方向的直方图（青灰色）和真实密度曲线 N(0, 1)（黑色细线）。</div>
+    </div>
+  </div>
+</section>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>动手试</h2>
+    <div class="lab">
+      <div class="sheet">
+        <div id="plotBox"><svg id="plot" role="img" aria-label="样本点、等高线椭圆与两个方向的边缘分布"></svg></div>
+        <div class="figcap"><b>图 2</b>　样本点、等高线椭圆与两个方向的边缘分布（参数在右侧调整）。</div>
+        <div class="hint">拖动 ρ，看看椭圆和两侧的直方图分别怎样变化。</div>
+        <div class="tease">虚线是椭圆的长轴和短轴。它们的方向是怎么定出来的？→ <a id="eigenLink" href="../index.html#eigen">下一页：特征分解</a></div>
+      </div>
+      <aside class="side">
+        <div class="sheet ctl">
+          <label for="sx"><span>x 的标准差 <span class="sym cx">σx</span></span><output id="sxOut" class="cx">1.50</output></label>
+          <input type="range" id="sx" min="0.3" max="2" step="0.05" value="1.5">
+          <label for="sy"><span>y 的标准差 <span class="sym cy">σy</span></span><output id="syOut" class="cy">1.00</output></label>
+          <input type="range" id="sy" min="0.3" max="2" step="0.05" value="1">
+          <label for="rho"><span>相关系数 <span class="sym cr">ρ</span></span><output id="rhoOut">0.60</output></label>
+          <input type="range" id="rho" min="-0.95" max="0.95" step="0.01" value="0.6">
+          <label for="cnt"><span>点数 <span class="sym">n</span></span><output id="cntOut">200</output></label>
+          <input type="range" id="cnt" min="20" max="1000" step="10" value="200">
+          <div class="toggles">
+            <label><input type="checkbox" id="showEll" checked>显示等高线椭圆</label>
+            <label><input type="checkbox" id="showMarg" checked>显示边缘分布</label>
+            <label><input type="checkbox" id="showAxes" checked>显示主轴</label>
+          </div>
+          <div class="row"><button id="resample">换一组点</button><button id="reset">恢复默认</button></div>
+        </div>
+        <div class="sheet matbox">
+          <div class="ttl">真实的协方差矩阵 Σ（你设定的）</div>
+          <div class="matrow"><span class="lhs">Σ =</span>
+            <div class="mat" id="matS"><span class="x" data-h="x" tabindex="0" aria-label="左上：x 的方差 σx 平方"></span><span class="xy" data-h="xy" tabindex="0" aria-label="右上：协方差 ρ σx σy"></span><span class="xy" data-h="xy" tabindex="0" aria-label="左下：协方差 ρ σx σy"></span><span class="y" data-h="y" tabindex="0" aria-label="右下：y 的方差 σy 平方"></span></div></div>
+          <div class="ttl" id="sTtl" style="margin-top:8px">从这 200 个点算出的样本协方差矩阵 S</div>
+          <div class="matrow"><span class="lhs">S =</span>
+            <div class="mat" id="matSm"><span class="x" data-h="x" tabindex="0" aria-label="样本协方差矩阵左上：x 的样本方差"></span><span class="xy" data-h="xy" tabindex="0" aria-label="样本协方差矩阵右上：样本协方差"></span><span class="xy" data-h="xy" tabindex="0" aria-label="样本协方差矩阵左下：样本协方差"></span><span class="y" data-h="y" tabindex="0" aria-label="样本协方差矩阵右下：y 的样本方差"></span></div>
+            <span class="rr">样本相关系数 r = <b id="rOut">–</b></span></div>
+          <p class="matnote">Σ 是对称的：右上和左下永远相等。把鼠标移到（或点按）矩阵里的数，看它控制图上的哪一部分。</p>
+        </div>
+        <div class="sheet">
+          <div class="nums">
+            <div class="num"><span>1σ 椭圆内的点</span><strong id="c1">–</strong><small>理论 39.3%</small></div>
+            <div class="num"><span>2σ 椭圆内的点</span><strong id="c2">–</strong><small>理论 86.5%</small></div>
+            <div class="num"><span>长轴与 x 轴的夹角</span><strong id="ang">–</strong></div>
+            <div class="num"><span>椭圆面积（相对 ρ = 0 时）</span><strong id="area">–</strong></div>
+          </div>
+          <p class="cap">椭圆内的点数用真实的 Σ 判断；面积倍数 = √(1 − ρ²)。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>刚才发生了什么</h2>
+    <div id="insight" aria-live="polite"></div>
+    <div class="cols">
+      <div>
+        <p><b>边缘分布只是“影子”。</b>把一团点分别投到横轴和纵轴上，得到的就是两个方向的<b>边缘分布（marginal distribution）</b>，像点云在两面墙上的影子。圆的和斜的点云，可以投下一模一样的影子（图 1）。所以只知道 σx 和 σy，还说不清形状。</p>
+        <p><b>第三个数：协方差。</b><b>协方差（covariance）</b>描述 x 偏大时，y 是否也倾向于偏大。正的协方差让点云向右上倾斜，负的让它向右下倾斜（图 3 会看到它具体在算什么）。</p>
+        <p><b>三个数合成一个矩阵。</b>σx²、σy² 放在对角线上，协方差放在两个非对角位置（两个位置的数相同，所以矩阵是对称的）。这个矩阵就是<b>协方差矩阵（covariance matrix）</b>。</p>
+      </div>
+      <div>
+        <p><b>画出来是椭圆。</b>如果点来自<b>二维正态分布（bivariate normal distribution）</b>，密度相同的点连成的线（等高线）是一族同心椭圆，形状完全由协方差矩阵决定。</p>
+        <p><b>相关系数是“去掉单位”的协方差。</b>协方差的大小受 x、y 单位的影响；除以 σxσy 得到<b>相关系数（correlation coefficient）</b>ρ，它总在 −1 和 1 之间，只描述“一起变”的程度。</p>
+        <p><b>一个出乎意料的数字。</b>二维时，“1σ 椭圆”只包住约 39% 的点，2σ 椭圆约 86%，和一维的 68%、95% 不一样（原因见下面的“数学”）。</p>
+        <p>椭圆的长轴为什么恰好指向那个方向、有多长？答案藏在协方差矩阵的特征向量和特征值里，这是下一页的内容。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>协方差到底在算什么</h2>
+    <p style="max-width:68ch;margin-top:0">协方差的定义是乘积 (x − x̄)(y − ȳ) 的平均。这个乘积可以画成一个矩形：从均值点出发，到每个点为止。下面 12 个点可以随意拖动。</p>
+    <div class="lab3">
+      <div class="sheet">
+        <div class="f3box" id="f3box"><svg id="f3" role="img" aria-label="12 个点和从均值点到每个点的矩形"></svg></div>
+        <div class="figcap"><b>图 3</b>　从均值点到每个点的矩形：灰紫色是正乘积，灰玫瑰色是负乘积。协方差就是它们相抵之后的平均。</div>
+        <div class="hint">拖动点改位置 · 点空白处加一个点 · 把点拖出框外就删掉（至少留 3 个）· 鼠标停在点上看它的乘积</div>
+      </div>
+      <div class="side">
+        <div class="sheet">
+          <div class="row" role="group" aria-label="预设">
+            <button data-p="0.7">正相关</button><button data-p="0">几乎无关</button><button data-p="-0.7">负相关</button><button id="f3new">换一组</button><button id="f3undo">撤销</button>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="nums">
+            <div class="num p"><span>正矩形面积合计 A₊</span><strong id="ap">–</strong></div>
+            <div class="num n"><span>负矩形面积合计 A₋</span><strong id="an">–</strong></div>
+          </div>
+          <div class="bal" aria-hidden="true"><i class="p" id="balP"></i><i class="n" id="balN"></i></div>
+          <div class="ballab"><span>A₊</span><span>A₋</span></div>
+          <div class="nums" style="margin-top:10px">
+            <div class="num"><span>样本协方差 s<sub>xy</sub></span><strong id="sxy3">–</strong></div>
+            <div class="num"><span>样本相关系数 r</span><strong id="r3">–</strong></div>
+          </div>
+          <p id="f3say" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:22px">
+      <div><p>正矩形占优，点云就向右上斜；负矩形占优，就向右下斜；两种矩形差不多，协方差接近 0，点云不倾斜。拖动一个点时，均值也会跟着动，所有矩形都会重新画。</p></div>
+      <div><p>要提醒一句：协方差接近 0，只说明两者没有<b>线性</b>的“一起变”，不代表两者毫无关系。下面的折叠里有一个例子。</p></div>
+    </div>
+    <details><summary>例子：协方差为 0，两者却完全相关</summary>
+      <div class="mini">
+        <div class="sq"><svg id="mini" role="img" aria-label="y 等于 x 平方的 17 个点，呈抛物线形"></svg></div>
+        <p id="miniTxt"></p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>按兴趣深入</h2>
+    <details><summary>数学：具体在算什么</summary>
+      <p><b>1. 协方差矩阵。</b>把三个数排成一个对称矩阵：</p>
+      <div class="math">Σ = [ σx²　ρσxσy ; ρσxσy　σy² ]　（分号隔开两行）</div>
+      <p><b>2. 二维正态密度</b>（均值为 0）：</p>
+      <div class="math">f(x, y) = 1 / (2π σx σy √(1−ρ²)) · exp(−Q/2)</div>
+      <div class="math">Q = 1/(1−ρ²) · [ (x/σx)² − 2ρ(x/σx)(y/σy) + (y/σy)² ]</div>
+      <p>写成矩阵形式是 Q = (x − μ)ᵀ Σ⁻¹ (x − μ)。Q 本身是一种“按形状量的距离”，第 3 页的马氏距离会专门讲它。</p>
+      <p><b>3. 等高线是椭圆。</b>f 相同 ⇔ Q 相同。Q = k² 的曲线就是图上的“kσ 椭圆”，它是一个二次曲线；因为 Σ 正定，它是椭圆。</p>
+      <p><b>4. 为什么 1σ 椭圆只包住约 39% 的点。</b>对二维正态，Q 服从自由度为 2 的卡方分布（χ²₂），它恰好是一个指数分布：</p>
+      <div class="math">P(Q ≤ k²) = 1 − e^(−k²/2)</div>
+      <p>所以 k = 1, 2, 3 时分别约为 39.3%、86.5%、98.9%。想要包住 95%，需要 k ≈ 2.45（k² ≈ 5.99）。一维时 Q 服从 χ²₁，才是熟悉的 68%、95%、99.7%。</p>
+      <p><b>5. 倾斜角与半轴长</b>（只给结果，推导留给下一页）：</p>
+      <div class="math">θ = ½ · atan2(2ρσxσy, σx² − σy²)</div>
+      <div class="math">λ₁,₂ = (σx² + σy²)/2 ± √( ((σx² − σy²)/2)² + (ρσxσy)² )</div>
+      <p>θ 是长轴与 x 轴的夹角，kσ 椭圆的两个半轴长是 k√λ₁、k√λ₂。这两个 λ 就是 Σ 的特征值，下一页会讲它们从哪里来。由第一个公式可以看出：σx = σy 时，只要 ρ ≠ 0，θ 就是 ±45°。</p>
+      <p><b>6. 面积。</b>kσ 椭圆的面积 = πk²√det Σ = πk² σxσy√(1−ρ²)。σx、σy 不变时，|ρ| 越大，面积越小。</p>
+      <p><b>7. 为什么 |ρ| 不能等于 1。</b>此时 det Σ = 0，Σ⁻¹ 不存在，所有点都落在一条直线上，椭圆退化成线段，所以滑块只到 ±0.95。一般地，2×2 的对称矩阵要成为协方差矩阵，需要对角项为正且 |cov| &lt; σxσy（严格说是“半正定”，这里只讨论正定的情况）。</p>
+      <p><b>8. 样本协方差。</b>从 n 个点估计 Σ：</p>
+      <div class="math">S = 1/(n−1) · Σᵢ (xᵢ − x̄)(xᵢ − x̄)ᵀ　　r = s_xy / (s_x s_y)</div>
+      <p>这里 xᵢ 是第 i 个点的二维向量。为什么除以 n − 1 而不是 n：用样本均值 x̄ 代替真实均值，会让偏差平方和偏小，除以 n − 1 正好修正，得到无偏估计。</p>
+    </details>
+    <details><summary>数据从哪里来</summary>
+      <p><b>图 2</b>：先生成一组标准正态随机数 zᵢ = (z₁, z₂)（Box–Muller 方法，随机数生成器和“过拟合”页相同），再用变换 xᵢ = L zᵢ 得到点，其中</p>
+      <div class="math">L = [ σx　0 ; ρσy　σy√(1−ρ²) ]，满足 L Lᵀ = Σ（Cholesky 分解）</div>
+      <p>也就是 x = σx z₁，y = ρσy z₁ + σy√(1−ρ²) z₂。</p>
+      <p><b>实现上的取舍：</b>为了让拖动滑块时点云连续变化，而不是每次都换一批点，程序固定了一组 z，只改变 L。在这种构造下，x 坐标只依赖 σx，所以拖动 ρ 时 x 的直方图完全不动；y 的直方图会有很小的变化，那是这组有限样本的抽样波动，真实的 y 边缘分布（黑色细线）并没有变。程序预先生成 1000 个 z，点数为 n 时取前 n 个；“换一组点”会换一个随机种子。超出 [−6, 6] 的点不画出来，但仍参与所有计算。</p>
+      <p>边缘直方图的箱宽固定为 0.4，范围 [−6, 6]，纵轴是密度（频数 ÷ (n × 箱宽)），这样才能和密度曲线对齐。纵轴的刻度只随 σ 变化，不随数据变化，所以拖动 ρ 时密度曲线的位置不动；偶尔超出顶部的箱子会被截断。</p>
+      <p><b>图 1</b>：两组独立的固定随机样本（种子不同），各 300 个点，σx = σy = 1；左边 ρ = 0.8，右边 ρ = 0。这两组种子是挑过的，让样本标准差和样本相关系数都接近设定值，方便看清现象。直方图箱宽 0.5。</p>
+      <p><b>图 3</b>：12 个点，σx = σy = 1，按所选预设的 ρ 用同样的方法生成。12 个点的样本相关系数波动很大，所以程序会从当前种子开始往后试，选第一组样本相关系数与预设 ρ 相差不到 0.12、且都在框内的点。之后由你自由拖动，不再假设来自正态分布。</p>
+      <p>1σ、2σ 椭圆内的占比，用的是<b>真实的 Σ</b>（不是样本 S）判断。</p>
+    </details>
+    <details><summary>参考资料</summary>
+      <ul>
+        <li>Johnson, R. A. &amp; Wichern, D. W., <i>Applied Multivariate Statistical Analysis</i>，第 4 章：多元正态分布（密度、等高线椭圆、二次型服从卡方分布）。</li>
+        <li>Härdle, W. K. &amp; Simar, L., <i>Applied Multivariate Statistical Analysis</i>（多元正态分布与协方差矩阵相关章节）。</li>
+      </ul>
+    </details>
+    <details><summary>可以接着问的问题</summary>
+      <ul>
+        <li>椭圆的长轴为什么指向那个方向？长度又由什么决定？→ 特征分解（下一页）</li>
+        <li>一个点离中心多远才算“异常”？为什么不能直接用普通距离？→ 马氏距离</li>
+        <li>到了三维，椭圆会变成什么？协方差矩阵又会有几个不同的数？（椭球；6 个）</li>
+        <li>能不能随便填三个数当协方差矩阵？（不能，需要 |cov| &lt; σxσy）</li>
+        <li>均值变了，椭圆会怎样？（只平移，形状不变，所以这一页把均值固定在原点）</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+    <div id="nextBox"><h2>接着看</h2><p><a href="../index.html">回到首页的知识地图</a></p></div>
+  </div></section>
+<footer class="band wrap" style="padding-top:0">Qirious　｜　所有数据为程序随机生成，所有点、椭圆、直方图和数值都是实时计算的。</footer>
+
+<script src="../pages.js"></script>
+<script>
+// 顶部专题名、底部“先看 / 接着看 / 相关内容”和特征分解的链接都从 pages.js 生成
+{
+const {byId,seriesOf,linksOf}=window.QIRIOUS,ID='covariance',me=byId[ID],K=linksOf(ID);
+document.getElementById('kicker').textContent=seriesOf(me).name;
+const card=({page:o,why})=>`<a class="nx ${o.status}" href="${o.url?'../'+o.url:'../index.html#'+o.id}"><span>${o.status==='done'?'已完成':'计划中'}${o.series!==me.series?' · '+seriesOf(o).name:''}</span>${o.q}<em>${o.short}</em><small>${why}</small></a>`;
+const sec=(title,items)=>items.length?`<div class="nextsec"><h2>${title}</h2><div class="nextgrid">${items.map(card).join('')}</div></div>`:'';
+document.getElementById('nextBox').innerHTML=sec('先看',K.prev)+sec('接着看',K.next)+sec('相关内容',[...K.rel,...K.cmp]);
+const eg=byId.eigen;if(eg&&eg.url)document.getElementById('eigenLink').href='../'+eg.url;
+}
+</script>
+
+<script>
+{
+// ── 数学部分（已用 Node 单独验证） ──
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// 标准正态随机数（Box–Muller），返回 n 个 [z1, z2]
+function gaussPairs(seed,n){const r=rng(seed),g=()=>Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());return Array.from({length:n},()=>[g(),g()])}
+// Cholesky 因子 L，满足 L Lᵀ = Σ
+const cholL=(sx,sy,rho)=>[[sx,0],[rho*sy,sy*Math.sqrt(1-rho*rho)]];
+const toPoint=([z1,z2],sx,sy,rho)=>({x:sx*z1,y:rho*sy*z1+sy*Math.sqrt(1-rho*rho)*z2});
+// 二次型 Q = (x,y) Σ⁻¹ (x,y)ᵀ（均值为 0）
+const quadQ=(x,y,sx,sy,rho)=>{const u=x/sx,v=y/sy;return(u*u-2*rho*u*v+v*v)/(1-rho*rho)};
+// kσ 椭圆轮廓：k · L · (cos t, sin t)
+function ellipsePts(k,sx,sy,rho,N=120){const L=cholL(sx,sy,rho),out=[];for(let i=0;i<N;i++){const t=2*Math.PI*i/N,c=Math.cos(t),s=Math.sin(t);out.push({x:k*(L[0][0]*c),y:k*(L[1][0]*c+L[1][1]*s)})}return out}
+// 特征值 λ1 ≥ λ2 与长轴夹角 θ（弧度，(−90°, 90°]）
+function axes(sx,sy,rho){const a=sx*sx,d=sy*sy,b=rho*sx*sy,m=(a+d)/2,r=Math.hypot((a-d)/2,b);
+  let th=0.5*Math.atan2(2*b,a-d);if(th<=-Math.PI/2+1e-12)th+=Math.PI;return{l1:m+r,l2:m-r,theta:th}}
+// 样本均值、样本协方差（n−1 分母）、样本相关系数
+function sampleStats(P){const n=P.length;let mx=0,my=0;for(const p of P){mx+=p.x;my+=p.y}mx/=n;my/=n;
+  let sxx=0,syy=0,sxy=0;for(const p of P){const dx=p.x-mx,dy=p.y-my;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}
+  sxx/=n-1;syy/=n-1;sxy/=n-1;return{mx,my,sxx,syy,sxy,r:sxy/Math.sqrt(sxx*syy)}}
+const theoryCover=k=>1-Math.exp(-k*k/2);
+const pdf=(v,s)=>Math.exp(-v*v/(2*s*s))/(s*Math.sqrt(2*Math.PI));
+// 直方图：固定箱宽、固定范围，返回每个箱的密度
+function histo(vals,lo,w,nb){const c=new Array(nb).fill(0);for(const v of vals){const i=Math.floor((v-lo)/w);if(i>=0&&i<nb)c[i]++}return c.map(k=>k/(vals.length*w))}
+
+// ── 工具 ──
+const $=id=>document.getElementById(id);
+const f2=v=>Math.abs(v)<.005?'0.00':(v<0?'−':'')+Math.abs(v).toFixed(2);
+const f1=v=>Math.abs(v)<.05?'0.0':(v<0?'−':'')+Math.abs(v).toFixed(1);
+const pct=v=>Math.round(v*100)+'%';
+const tick=v=>(v<0?'−':'')+Math.abs(v);
+const isCircle=(sx,sy,rho)=>Math.abs(rho)<.005&&Math.abs(sx-sy)<.005;
+const DEG=180/Math.PI;
+const rough=`<filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter>`;
+
+// ── 图 1：两团点 ──
+const F1={L:{seed:6,rho:.8},R:{seed:86,rho:0}};
+for(const k in F1){F1[k].P=gaussPairs(F1[k].seed,300).map(z=>toPoint(z,1,1,F1[k].rho));F1[k].st=sampleStats(F1[k].P)}
+let guess=null;
+const names={left:'左边更分散',right:'右边更分散',same:'差不多一样'};
+function drawF1(k){const svg=$('f1'+k),W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const m={l:22,r:6,t:6,b:6},R=3.5;
+  const s=Math.min(W-m.l-m.r,H-m.t-m.b),X=v=>m.l+(v+R)/(2*R)*s,Y=v=>m.t+(R-v)/(2*R)*s;
+  svg.innerHTML=`<defs>${rough}</defs><g filter="url(#rough)" stroke="var(--line)" fill="none" stroke-width="1.2">${[-2,0,2].map(v=>`<line x1="${X(-R)}" x2="${X(R)}" y1="${Y(v)}" y2="${Y(v)}" stroke-dasharray="2 5"/><line y1="${Y(-R)}" y2="${Y(R)}" x1="${X(v)}" x2="${X(v)}" stroke-dasharray="2 5"/>`).join('')}<rect x="${m.l}" y="${m.t}" width="${s}" height="${s}" rx="5"/></g>
+  <g fill="var(--muted)" font-size="11">${[-2,0,2].map(v=>`<text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${tick(v)}</text>`).join('')}</g>
+  <g fill="var(--plum)" fill-opacity=".5">${F1[k].P.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="2.6"/>`).join('')}</g>`;
+  // 直方图（与散点共用 x 轴）
+  const h=$('h1'+k),hw=h.clientWidth,hh=h.clientHeight;if(!hw)return;const lo=-3.5,w=.5,nb=14,D=histo(F1[k].P.map(p=>p.x),lo,w,nb),top=.55,base=hh-18,Hy=d=>base-Math.min(d/top,1)*(base-4);
+  let curve='';for(let i=0;i<=140;i++){const v=-R+2*R*i/140;curve+=(i?'L':'M')+X(v).toFixed(1)+' '+Hy(pdf(v,1)).toFixed(1)}
+  h.innerHTML=`<g fill="var(--teal)" fill-opacity=".55" stroke="var(--teal)" stroke-width=".8">${D.map((d,i)=>`<rect x="${X(lo+i*w)+.5}" y="${Hy(d)}" width="${X(lo+(i+1)*w)-X(lo+i*w)-1}" height="${base-Hy(d)}"/>`).join('')}</g>
+  <path d="${curve}" fill="none" stroke="var(--ink)" stroke-width="1.3"/><line x1="${X(-R)}" x2="${X(R)}" y1="${base}" y2="${base}" stroke="var(--muted)" stroke-width=".8"/>
+  <g fill="var(--muted)" font-size="11">${[-3,-2,-1,0,1,2,3].map(v=>`<text x="${X(v)}" y="${hh-4}" text-anchor="middle">${tick(v)}</text>`).join('')}</g>`;
+  $('sx'+k).innerHTML=guess?`这团点横向的样本标准差 s<sub>x</sub> = <b>${f2(Math.sqrt(F1[k].st.sxx))}</b>`:''}
+
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{guess=b.dataset.g;document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  $('h1Lbox').classList.remove('locked');$('h1Rbox').classList.remove('locked');drawF1('L');drawF1('R');insight()});
+
+// ── 图 2：主实验 ──
+const DEF={sx:1.5,sy:1,rho:.6,n:200,showEll:true,showMarg:true,showAxes:true};
+const SEED0=20261130;
+let st={...DEF},seed=SEED0,Z=gaussPairs(seed,1000),P=[],S=null,rhoTouched=false,hl=null;
+const plot=$('plot'),RNG=6;
+
+function compute(){P=Z.slice(0,st.n).map(z=>toPoint(z,st.sx,st.sy,st.rho));S=sampleStats(P)}
+
+function layout(){const W=plot.clientWidth,small=W<520,mg=small?40:68,gap=small?4:6,Ml=small?24:30,Mr=4,Mt=4,Mb=22;
+  const s=Math.max(120,Math.min(W-Ml-mg-gap-Mr,600)),ox=Math.max(0,(W-(Ml+s+gap+mg+Mr))/2);
+  return{W,H:Mt+mg+gap+s+Mb,s,mg,gap,x0:ox+Ml,y0:Mt+mg+gap,Mt,small}}
+
+function drawMain(){const Lo=layout();if(!Lo.W)return;const {s,mg,gap,x0,y0,Mt,small}=Lo,{sx,sy,rho}=st;
+  if(Math.abs(plot.clientHeight-Lo.H)>1)plot.style.height=Lo.H+'px';
+  const X=v=>x0+(v+RNG)/(2*RNG)*s,Y=v=>y0+(RNG-v)/(2*RNG)*s,ticks=[-6,-4,-2,0,2,4,6];
+  const ax=axes(sx,sy,rho),circ=isCircle(sx,sy,rho);
+  // 边缘直方图（箱宽 0.4，范围 [−6, 6]）；纵轴刻度只随 σ 变化
+  const lo=-6,w=.4,nb=30,Dx=histo(P.map(p=>p.x),lo,w,nb),Dy=histo(P.map(p=>p.y),lo,w,nb),topX=1.3*pdf(0,sx),topY=1.3*pdf(0,sy);
+  const hb=Mt+mg,Hx=d=>Math.min(d/topX,1)*(mg-2),xr=x0+s+gap,Hy=d=>Math.min(d/topY,1)*(mg-2);
+  let cx='',cy='';for(let i=0;i<=240;i++){const v=-RNG+2*RNG*i/240;cx+=(i?'L':'M')+X(v).toFixed(1)+' '+(hb-Hx(pdf(v,sx))).toFixed(1);cy+=(i?'L':'M')+(xr+Hy(pdf(v,sy))).toFixed(1)+' '+Y(v).toFixed(1)}
+  const ell=k=>'M'+ellipsePts(k,sx,sy,rho).map(p=>X(p.x).toFixed(1)+' '+Y(p.y).toFixed(1)).join('L')+'Z';
+  const ellTop=k=>{const E=ellipsePts(k,sx,sy,rho);return E.reduce((a,b)=>b.y>a.y?b:a)};
+  // 主轴：画到 2σ 椭圆外约 10%
+  const u=[Math.cos(ax.theta),Math.sin(ax.theta)],a1=2.2*Math.sqrt(ax.l1),a2=2.2*Math.sqrt(ax.l2);
+  const axisLine=(dx,dy,len)=>`<line x1="${X(-dx*len)}" y1="${Y(-dy*len)}" x2="${X(dx*len)}" y2="${Y(dy*len)}"/>`;
+  // 夹角弧（悬停协方差项时显示）
+  const Ra=Math.max(34,s*.13),th=ax.theta,ex=X(0)+Ra*Math.cos(th),ey=Y(0)-Ra*Math.sin(th),lx=X(0)+(Ra+16)*Math.cos(th/2),ly=Y(0)-(Ra+16)*Math.sin(th/2);
+  const angTxt=circ?'圆，没有确定的长轴':`θ = ${f1(th*DEG)}°`;
+  const t1=ellTop(1),t2=ellTop(2),fs=small?11:12;
+  plot.innerHTML=`<defs>${rough}<clipPath id="clM"><rect x="${x0}" y="${y0}" width="${s}" height="${s}"/></clipPath>
+   <marker id="arT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="var(--teal)"/></marker>
+   <marker id="arO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="var(--ochre)"/></marker></defs>
+  <g filter="url(#rough)" stroke="var(--line)" stroke-width="1.2" fill="none">${ticks.map(v=>`<line x1="${x0}" x2="${x0+s}" y1="${Y(v)}" y2="${Y(v)}" ${v?'stroke-dasharray="2 6"':''}/><line y1="${y0}" y2="${y0+s}" x1="${X(v)}" x2="${X(v)}" ${v?'stroke-dasharray="2 6"':''}/>`).join('')}<rect x="${x0}" y="${y0}" width="${s}" height="${s}" rx="5"/></g>
+  <g fill="var(--muted)" font-size="${fs}">${ticks.map(v=>`<text x="${X(v)}" y="${y0+s+16}" text-anchor="middle">${tick(v)}</text><text x="${x0-6}" y="${Y(v)+4}" text-anchor="end">${tick(v)}</text>`).join('')}
+   <text x="${x0+s+6}" y="${y0+s+16}" text-anchor="start" font-weight="700">x</text><text x="${x0-6}" y="${y0-8}" text-anchor="end" font-weight="700">y</text></g>
+  <g class="hl g-pts" clip-path="url(#clM)" fill="var(--plum)" fill-opacity=".5">${P.map(p=>`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3"/>`).join('')}</g>
+  ${st.showMarg?`<g class="hl g-hx"><g fill="var(--teal)" fill-opacity=".5" stroke="var(--teal)" stroke-width=".7">${Dx.map((d,i)=>d?`<rect x="${X(lo+i*w)+.4}" y="${hb-Hx(d)}" width="${X(lo+(i+1)*w)-X(lo+i*w)-.8}" height="${Hx(d)}"/>`:'').join('')}</g>
+     <path d="${cx}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${x0}" x2="${x0+s}" y1="${hb}" y2="${hb}" stroke="var(--muted)" stroke-width=".8"/></g>
+   <g class="hl g-hy"><g fill="var(--ochre)" fill-opacity=".5" stroke="var(--ochre)" stroke-width=".7">${Dy.map((d,i)=>d?`<rect x="${xr}" y="${Y(lo+(i+1)*w)+.4}" width="${Hy(d)}" height="${Y(lo+i*w)-Y(lo+(i+1)*w)-.8}"/>`:'').join('')}</g>
+     <path d="${cy}" fill="none" stroke="var(--ink)" stroke-width="1.2"/><line x1="${xr}" x2="${xr}" y1="${y0}" y2="${y0+s}" stroke="var(--muted)" stroke-width=".8"/></g>`:''}
+  ${st.showAxes&&!circ?`<g class="hl g-axes" clip-path="url(#clM)" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="5 5">${axisLine(u[0],u[1],a1)}${axisLine(-u[1],u[0],a2)}</g>`:''}
+  ${st.showEll?`<g class="hl g-ell" clip-path="url(#clM)" fill="none" stroke="var(--plum)" stroke-width="2.4"><path d="${ell(1)}"/><path d="${ell(2)}" stroke-dasharray="8 6"/>
+     <g fill="var(--plum)" stroke="none" font-size="${fs+1}" font-weight="700"><text class="halo" x="${X(t1.x)+4}" y="${Y(t1.y)-5}">1σ</text><text class="halo" x="${X(t2.x)+4}" y="${Y(t2.y)-5}">2σ</text></g></g>`:''}
+  <g class="hl g-ang">${circ?`<text class="halo" x="${X(0)+8}" y="${Y(0)-10}" font-size="13" fill="var(--plum)" font-weight="700">${angTxt}</text>`:
+     `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)+Ra*1.35}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1.2"/><line x1="${X(0)}" y1="${Y(0)}" x2="${X(0)+Ra*1.35*Math.cos(th)}" y2="${Y(0)-Ra*1.35*Math.sin(th)}" stroke="var(--plum)" stroke-width="1.6"/>
+     <path d="M${X(0)+Ra} ${Y(0)}A${Ra} ${Ra} 0 0 ${th>0?0:1} ${ex} ${ey}" fill="none" stroke="var(--plum)" stroke-width="2.2"/>
+     <text class="halo" x="${lx}" y="${ly+4}" font-size="13" fill="var(--plum)" font-weight="700" text-anchor="start">${angTxt}</text>`}</g>
+  <g class="hl g-rx" stroke="var(--teal)" stroke-width="2"><line x1="${X(-sx)}" x2="${X(sx)}" y1="${y0+s-10}" y2="${y0+s-10}" marker-start="url(#arT)" marker-end="url(#arT)"/>
+     <text class="halo" x="${X(0)}" y="${y0+s-16}" text-anchor="middle" fill="var(--teal)" stroke-width="4" font-size="${fs}" font-weight="700">2σx</text></g>
+  <g class="hl g-ry" stroke="var(--ochre)" stroke-width="2"><line y1="${Y(-sy)}" y2="${Y(sy)}" x1="${x0+10}" x2="${x0+10}" marker-start="url(#arO)" marker-end="url(#arO)"/>
+     <text class="halo" x="${x0+16}" y="${Y(0)+4}" fill="var(--ochre)" stroke-width="4" font-size="${fs}" font-weight="700">2σy</text></g>
+  <path d="M${X(0)-6} ${Y(0)}H${X(0)+6}M${X(0)} ${Y(0)-6}V${Y(0)+6}" stroke="var(--ink)" stroke-width="1.8"/>`;
+  plot.setAttribute('aria-label',`图 2：${st.n} 个样本点，σx = ${st.sx.toFixed(2)}，σy = ${st.sy.toFixed(2)}，ρ = ${f2(rho)}；${circ?'等高线是圆':'等高线椭圆的长轴与 x 轴夹角约 '+f1(th*DEG)+' 度'}`);
+  if(hl)plot.dataset.hl=hl;else delete plot.dataset.hl}
+
+function drawSide(){const {sx,sy,rho}=st,ax=axes(sx,sy,rho),circ=isCircle(sx,sy,rho);
+  const cs=$('matS').children,cm=$('matSm').children,c=rho*sx*sy;
+  [sx*sx,c,c,sy*sy].forEach((v,i)=>cs[i].textContent=f2(v));[S.sxx,S.sxy,S.sxy,S.syy].forEach((v,i)=>cm[i].textContent=f2(v));
+  $('rOut').textContent=f2(S.r);$('sTtl').textContent=`从这 ${st.n} 个点算出的样本协方差矩阵 S`;
+  let n1=0,n2=0;for(const p of P){const q=quadQ(p.x,p.y,sx,sy,rho);if(q<=1)n1++;if(q<=4)n2++}
+  st.c1=n1/P.length;st.c2=n2/P.length;$('c1').textContent=pct(st.c1);$('c2').textContent=pct(st.c2);
+  const a=$('ang');a.textContent=circ?'圆，没有确定的长轴':f1(ax.theta*DEG)+'°';a.classList.toggle('sm',circ);
+  $('area').textContent=Math.sqrt(1-rho*rho).toFixed(2)+' 倍'}
+
+function insight(){const {sx,sy,rho,n}=st,ax=axes(sx,sy,rho),circ=isCircle(sx,sy,rho),T=ax.theta*DEG,out=[];
+  if(guess){const a=Math.sqrt(F1.L.st.sxx),b=Math.sqrt(F1.R.st.sxx);
+    out.push(`你猜的是“${names[guess]}”。${guess==='same'?'没错，':'实际上'}两团点横向的样本标准差分别是 ${f2(a)} 和 ${f2(b)}，几乎一样；它们的真实 σx 都是 1。一团斜、一团圆，横向的“影子”却差不多。`)}
+  let t;
+  if(circ)t='现在椭圆是一个圆（ρ = 0 且 σx = σy），没有确定的长轴。';
+  else if(Math.abs(rho)<.005)t=`现在 ρ = 0，椭圆不倾斜，两条轴就是横轴和纵轴；长轴和横轴的夹角是 ${f1(T)}°（沿${sx>sy?'横':'纵'}轴，因为 σ${sx>sy?'x':'y'} 更大）。`;
+  else{t=`椭圆向${rho>0?'右上':'右下'}倾斜，长轴和横轴的夹角约 ${f1(T)}°。`;
+    if(Math.abs(sx-sy)<.05)t+='σx 和 σy 几乎相等，所以夹角接近 45°。';
+    else if(Math.abs(rho)>=.85)t+=`σx 和 σy 不相等，所以夹角不是 45°。ρ 越接近 ±1，椭圆越接近斜率为 ${rho>0?'':'−'}σy/σx = ${rho>0?'':'−'}${(sy/sx).toFixed(2)} 的一条直线。`}
+  out.push(t);
+  if(rhoTouched)out.push('刚才拖动 ρ 时，两侧的真实密度曲线（黑色细线）完全没有变：ρ 只改变形状，不改变每个方向各自的分散程度。');
+  out.push(`这组 ${n} 个点算出的样本相关系数 r = ${f2(S.r)}，和你设定的 ρ = ${f2(rho)} 相差 ${Math.abs(S.r-rho).toFixed(2)}。点数越多，r 通常越接近 ρ，可以把点数调大试试。`);
+  out.push(`1σ 椭圆里有 ${pct(st.c1)} 的点，2σ 椭圆里有 ${pct(st.c2)}，理论值分别是 ${(theoryCover(1)*100).toFixed(1)}% 和 ${(theoryCover(2)*100).toFixed(1)}%。注意，这里不是一维时熟悉的 68% 和 95%。`);
+  $('insight').innerHTML=out.map(s=>`<p>${s}</p>`).join('')}
+
+let raf=0;
+function render(){compute();drawMain();drawSide();insight()}
+const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
+
+function syncCtl(){for(const k of['sx','sy','rho'])$(k).value=st[k];$('cnt').value=st.n;
+  $('sxOut').textContent=st.sx.toFixed(2);$('syOut').textContent=st.sy.toFixed(2);$('rhoOut').textContent=f2(st.rho);$('cntOut').textContent=st.n;
+  for(const k of['showEll','showMarg','showAxes'])$(k).checked=st[k]}
+for(const [id,key] of [['sx','sx'],['sy','sy'],['rho','rho'],['cnt','n']])
+  $(id).addEventListener('input',e=>{st[key]=Number(e.target.value);if(key==='rho')rhoTouched=true;syncCtl();schedule()});
+for(const k of['showEll','showMarg','showAxes'])$(k).addEventListener('change',e=>{st[k]=e.target.checked;schedule()});
+$('resample').onclick=()=>{seed=(seed*7919+13)%1000003;Z=gaussPairs(seed,1000);schedule()};
+$('reset').onclick=()=>{st={...DEF};seed=SEED0;Z=gaussPairs(seed,1000);syncCtl();schedule()};
+
+// 矩阵项与图的联动：鼠标悬停、键盘聚焦、触屏点按（点别处取消）
+function setHl(h){hl=h;if(h)plot.dataset.hl=h;else delete plot.dataset.hl;
+  document.querySelectorAll('.mat [data-h]').forEach(c=>c.classList.toggle('on',!!h&&c.dataset.h===h))}
+document.querySelectorAll('.mat [data-h]').forEach(c=>{
+  c.addEventListener('mouseenter',()=>setHl(c.dataset.h));
+  c.addEventListener('mouseleave',()=>setHl(document.activeElement?.dataset?.h||null));
+  c.addEventListener('focus',()=>setHl(c.dataset.h));
+  c.addEventListener('blur',()=>setHl(null))});
+
+// ── 图 3：乘积矩形 ──
+const f3=$('f3'),R3=3;let P3=[],seed3=11,rho3=.5,hist3=[],hov=null,drag3=null,W3=0,m3={l:26,r:8,t:8,b:22},s3=0;
+function pick(startSeed,rho){for(let s=startSeed;s<startSeed+500;s++){const pts=gaussPairs(s,12).map(z=>toPoint(z,1,1,rho)),r=sampleStats(pts).r;
+    if(Math.abs(r-rho)<.12&&pts.every(p=>Math.abs(p.x)<2.8&&Math.abs(p.y)<2.8))return{seed:s,pts}}
+  return{seed:startSeed,pts:gaussPairs(startSeed,12).map(z=>toPoint(z,1,1,rho))}}
+function gen3(start){const g=pick(start,rho3);seed3=g.seed;P3=g.pts;hist3=[];hov=null}
+const X3=v=>m3.l+(v+R3)/(2*R3)*s3,Y3=v=>m3.t+(R3-v)/(2*R3)*s3,iX3=px=>(px-m3.l)/s3*2*R3-R3,iY3=py=>R3-(py-m3.t)/s3*2*R3;
+function drawF3(){W3=f3.clientWidth;const H=f3.clientHeight;if(!W3)return;s3=Math.min(W3-m3.l-m3.r,H-m3.t-m3.b);
+  const st3=sampleStats(P3),{mx,my}=st3,n=P3.length,prod=P3.map(p=>(p.x-mx)*(p.y-my));
+  const Ap=prod.filter(v=>v>0).reduce((a,b)=>a+b,0),An=-prod.filter(v=>v<0).reduce((a,b)=>a+b,0),ticks=[-3,-2,-1,0,1,2,3];
+  const rect=(p,i)=>{const v=prod[i],c=v>=0?'var(--plum)':'var(--rose)',x1=X3(Math.min(p.x,mx)),x2=X3(Math.max(p.x,mx)),y1=Y3(Math.max(p.y,my)),y2=Y3(Math.min(p.y,my));
+    return`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="${c}" fill-opacity="${i===hov?.34:.18}" stroke="${c}" stroke-width="${i===hov?2.4:1}"/>`};
+  const cs=[[R3-.25,R3-.3,'+'],[-R3+.25,R3-.3,'−'],[-R3+.25,-R3+.15,'+'],[R3-.25,-R3+.15,'−']];
+  let lab='';if(hov!=null&&P3[hov]){const p=P3[hov],v=prod[hov],right=X3(p.x)<m3.l+s3*.6;
+    lab=`<text class="halo" x="${X3(p.x)+(right?12:-12)}" y="${Y3(p.y)-10}" text-anchor="${right?'start':'end'}" font-size="13" font-weight="700" fill="${v>=0?'var(--plum)':'var(--rose)'}">(x−x̄)(y−ȳ) = ${f2(v)}</text>`}
+  f3.innerHTML=`<defs>${rough}<clipPath id="cl3"><rect x="${m3.l}" y="${m3.t}" width="${s3}" height="${s3}"/></clipPath></defs>
+  <g filter="url(#rough)" stroke="var(--line)" stroke-width="1.2" fill="none">${ticks.map(v=>`<line x1="${m3.l}" x2="${m3.l+s3}" y1="${Y3(v)}" y2="${Y3(v)}" stroke-dasharray="2 6"/><line y1="${m3.t}" y2="${m3.t+s3}" x1="${X3(v)}" x2="${X3(v)}" stroke-dasharray="2 6"/>`).join('')}<rect x="${m3.l}" y="${m3.t}" width="${s3}" height="${s3}" rx="5"/></g>
+  <g fill="var(--muted)" font-size="12">${ticks.map(v=>`<text x="${X3(v)}" y="${m3.t+s3+16}" text-anchor="middle">${tick(v)}</text><text x="${m3.l-6}" y="${Y3(v)+4}" text-anchor="end">${tick(v)}</text>`).join('')}</g>
+  <g clip-path="url(#cl3)">${P3.map(rect).join('')}
+   <g stroke="var(--muted)" stroke-width="1.3" stroke-dasharray="5 4"><line x1="${m3.l}" x2="${m3.l+s3}" y1="${Y3(my)}" y2="${Y3(my)}"/><line y1="${m3.t}" y2="${m3.t+s3}" x1="${X3(mx)}" x2="${X3(mx)}"/></g>
+   <g font-size="18" font-weight="700">${cs.map(([x,y,t])=>`<text x="${X3(x)}" y="${Y3(y)}" text-anchor="middle" fill="${t==='+'?'var(--plum)':'var(--rose)'}">${t}</text>`).join('')}</g>
+   <g fill="var(--ink)" stroke="var(--paper)" stroke-width="1.2">${P3.map((p,i)=>`<circle cx="${X3(p.x)}" cy="${Y3(p.y)}" r="${i===hov?6.5:5}"/>`).join('')}</g>
+   <g><circle cx="${X3(mx)}" cy="${Y3(my)}" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.6"/><text class="halo" x="${X3(mx)+7}" y="${Y3(my)+16}" font-size="12" fill="var(--muted)">(x̄, ȳ)</text></g>${lab}</g>`;
+  const sxy=(Ap-An)/(n-1);
+  $('ap').textContent=Ap.toFixed(2);$('an').textContent=An.toFixed(2);$('sxy3').textContent=f2(st3.sxy);$('r3').textContent=f2(st3.r);
+  const tot=Ap+An||1;$('balP').style.width=(Ap/tot*100)+'%';$('balN').style.width=(An/tot*100)+'%';
+  $('f3say').textContent=`正的矩形合计 ${Ap.toFixed(2)}，负的合计 ${An.toFixed(2)}，相抵后是 ${f2(Ap-An)}，除以 n − 1 = ${n-1}，得到样本协方差 ${f2(sxy)}。`;
+  f3.setAttribute('aria-label',`图 3：${n} 个点；正矩形合计 ${Ap.toFixed(2)}，负矩形合计 ${An.toFixed(2)}，样本协方差 ${f2(sxy)}`)}
+
+const pos3=e=>{const r=f3.getBoundingClientRect();return{px:e.clientX-r.left,py:e.clientY-r.top}};
+const in3=({px,py})=>px>=m3.l&&px<=m3.l+s3&&py>=m3.t&&py<=m3.t+s3;
+const near3=p=>{let best=null,bd=16;P3.forEach((q,i)=>{const d=Math.hypot(X3(q.x)-p.px,Y3(q.y)-p.py);if(d<bd){bd=d;best=i}});return best};
+const clamp3=v=>Math.max(-R3,Math.min(R3,v));
+f3.addEventListener('pointerdown',e=>{const p=pos3(e);let i=near3(p);hist3.push(P3.map(q=>({...q})));if(hist3.length>50)hist3.shift();
+  if(i==null){if(!in3(p)){hist3.pop();return}P3.push({x:clamp3(iX3(p.px)),y:clamp3(iY3(p.py))});i=P3.length-1}
+  drag3=i;hov=i;f3.setPointerCapture(e.pointerId);presetOff();drawF3()});
+f3.addEventListener('pointermove',e=>{const p=pos3(e);if(drag3===null){const h=near3(p);if(h!==hov){hov=h;drawF3()}return}
+  P3[drag3]={x:iX3(p.px),y:iY3(p.py)};drawF3()});
+const end3=e=>{if(drag3===null)return;const p=pos3(e);
+  if(!in3(p)&&P3.length>3){P3.splice(drag3,1);hov=null}else{P3[drag3]={x:clamp3(P3[drag3].x),y:clamp3(P3[drag3].y)}}
+  drag3=null;drawF3()};
+f3.addEventListener('pointerup',end3);f3.addEventListener('pointercancel',end3);
+f3.addEventListener('pointerleave',()=>{if(drag3===null&&hov!==null){hov=null;drawF3()}});
+function presetOff(){document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',false))}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{rho3=Number(b.dataset.p);document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',x===b));gen3(seed3);drawF3()});
+$('f3new').onclick=()=>{gen3(seed3+1);drawF3()};
+$('f3undo').onclick=()=>{if(hist3.length){P3=hist3.pop();hov=null;drawF3()}};
+
+// ── 小例子：y = x²，协方差为 0 ──
+function drawMini(){const svg=$('mini'),W=svg.clientWidth;if(!W)return;const m=20,s=W-2*m,X=v=>m+(v+2.2)/4.4*s,Y=v=>m+(4.6-v)/5.2*s;
+  const pts=Array.from({length:17},(_,i)=>{const x=-2+i*.25;return{x,y:x*x}}),q=sampleStats(pts);
+  svg.innerHTML=`<rect x="${m}" y="${m}" width="${s}" height="${s}" rx="5" fill="none" stroke="var(--line)"/>
+  <line x1="${X(q.mx)}" x2="${X(q.mx)}" y1="${m}" y2="${m+s}" stroke="var(--muted)" stroke-dasharray="4 4"/><line y1="${Y(q.my)}" y2="${Y(q.my)}" x1="${m}" x2="${m+s}" stroke="var(--muted)" stroke-dasharray="4 4"/>
+  <g fill="var(--ink)">${pts.map(p=>`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="3.5"/>`).join('')}</g>`;
+  $('miniTxt').innerHTML=`17 个点，x 从 −2 到 2 每隔 0.25 取一个，y = x²。y 完全由 x 决定，可是程序算出的样本协方差是 <b>${f2(q.sxy)}</b>、样本相关系数是 <b>${f2(q.r)}</b>：左右两半的矩形正负正好抵消。协方差只量“沿一条直线一起变”的程度。`}
+
+// ── 启动 ──
+syncCtl();gen3(11);rho3=.5;
+let lastW=0;
+const ro=new ResizeObserver(()=>{const w=plot.clientWidth;if(w!==lastW){lastW=w;render()}drawF1('L');drawF1('R');drawF3();drawMini()});
+ro.observe($('plotBox'));ro.observe($('f3box'));ro.observe(document.querySelector('.f1'));ro.observe($('mini'));
+render();
+}
+</script>
+</body>
+</html>
