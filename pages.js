@@ -24,8 +24,8 @@ window.QIRIOUS = (() => {
       id: 'covariance', series: 'mvs', order: 1, type: 'concept', short: '协方差椭圆',
       q: '一团点的“形状”能用什么来描述？',
       concept: '协方差矩阵、多元正态分布', en: 'Covariance & the multivariate normal',
-      status: 'plan', url: '',
-      blurb: '拖动相关系数和两个方差，看点云和等高线椭圆怎样拉伸、旋转，协方差矩阵里的数字又怎样跟着变。',
+      status: 'done', url: 'explore/covariance.html',
+      blurb: '拖动相关系数和两个标准差，看点云和等高线椭圆怎样拉伸、旋转，而两个方向的边缘分布始终不变。',
       links: [
         { to: 'eigen', kind: 'next', why: '协方差矩阵的特征向量和特征值，决定了椭圆主轴的方向和长短。' },
       ],
