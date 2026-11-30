@@ -40,7 +40,8 @@
 ├── pages.js                      # 所有页面的“档案”（唯一数据源）
 ├── docs/
 │   ├── structure-v2.md           # 网站结构（专题 + 知识地图）的设计说明
-│   └── map-v2.md                 # 首页知识地图的调整方案（跨专题联系、视图与聚焦）
+│   ├── map-v2.md                 # 首页知识地图的调整方案（跨专题联系、视图与聚焦）
+│   └── page-covariance.md        # 内容页“协方差椭圆”的任务说明
 └── explore/
     ├── overfitting.html          # 内容页：过拟合（交互实验）
     └── covariance.html           # 内容页：协方差椭圆（交互实验 + 数形结合）
