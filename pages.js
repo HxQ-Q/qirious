@@ -34,8 +34,8 @@ window.QIRIOUS = (() => {
       id: 'eigen', series: 'mvs', order: 2, type: 'concept', short: '特征分解',
       q: '椭圆的长轴和短轴是从哪里来的？',
       concept: '线性变换、特征值与特征向量', en: 'Linear maps & eigen-decomposition',
-      status: 'plan', url: '',
-      blurb: '调整一个 2×2 矩阵，看单位圆被变成什么样的椭圆；特征向量正好指向椭圆的主轴。',
+      status: 'done', url: 'explore/eigen.html',
+      blurb: '转动一个向量，找出被协方差矩阵作用后方向不变的两个方向；再一步步看单位圆怎样被转正、拉伸、转回，变成协方差椭圆。',
       links: [
         { to: 'mahalanobis', kind: 'next', why: '马氏距离相当于先沿主轴把椭圆“压”成圆，再量普通距离。' },
         { to: 'pca', kind: 'next', why: '主成分就是协方差矩阵的特征向量，特征值就是每个方向上的方差。' },
