@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="d">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>特征分解 · Qirious</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500&family=Nunito:wght@400;500;600;700&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安静、个人、带点好奇心的个人实验网站 Qirious
+   IDEA: 转动一个向量，找出矩阵只拉伸、不转动的方向；再把“圆 → 椭圆”拆成转、拉伸、转回三步
+   PICTURE: 单位圆上的向量 v 和它的像 Σv，以及 Σ 把单位圆变成的椭圆
+   COLOUR and TYPE: 雾紫（v₁、λ₁）/ 灰玫瑰（v₂、λ₂）/ 赭黄（Σv）/ 墨色（v）
+   LAYOUT: 标题 → 先猜 → 大图 + 侧栏 + 曲线 → 解释 → 三步动画 → 深入 */
+:root{color-scheme:light dark;
+--bg:light-dark(#F7F3EC,#1F1D1B);--paper:light-dark(#FFFDF9,#292724);--ink:light-dark(#2F2C28,#ECE5D8);
+--muted:light-dark(#716B62,#A9A195);--line:light-dark(#E3DCD0,#403C37);
+--sage:light-dark(#86A887,#9DB29C);--rose:light-dark(#C98B80,#D49C94);--plum:light-dark(#7E72A8,#AFA5D0);--ochre:light-dark(#D2A65C,#D7B97E);--teal:light-dark(#74A3A0,#9DBAB8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.7 "Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.28;mix-blend-mode:multiply;
+background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25 0 0 0 0 .22 0 0 0 0 .18 0 0 0 .45 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body::before{mix-blend-mode:screen;opacity:.12}}
+:root[data-theme=dark] body::before{mix-blend-mode:screen;opacity:.12}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{position:relative;overflow:hidden;padding-bottom:12px}
+header svg.wash{position:absolute;inset:-40px -10% auto auto;width:min(760px,95vw);height:300px;opacity:.55;pointer-events:none}
+h1{font:700 clamp(27px,3.4vw,40px)/1.15 "Noto Serif SC",serif;margin:.2em 0 .35em;text-wrap:balance;position:relative}
+h2{font:700 clamp(20px,2vw,24px)/1.25 "Noto Serif SC",serif;margin:0 0 .6em}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:clamp(20px,3vw,36px)}
+.word{font:700 26px/1 "Nunito",sans-serif;letter-spacing:.01em;color:var(--ink);text-decoration:none}.word b{color:var(--rose);font-weight:800}
+.who{text-decoration:none;min-height:36px;display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);padding:3px 12px 3px 3px;border-radius:999px;background:var(--paper);border:.5px solid var(--line)}
+.who i{font:normal 600 13px "Noto Serif SC",serif;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:light-dark(#CEC6E4,#5C5384);color:light-dark(#4A4070,#EEE9FA)}
+.kicker{font:600 20px "Caveat",cursive;color:var(--rose);position:relative}
+.lede{max-width:62ch;color:var(--muted);margin:0;position:relative}
+.guess{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:0}
+.guess b{font-weight:500}
+.guess .q{flex-basis:100%;max-width:70ch}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--plum);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button[hidden]{display:none}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:16px}
+.sheet{background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -22px rgba(90,70,50,.28);padding:14px}
+.hint{font:500 19px "Caveat",cursive;color:var(--muted);padding:2px 6px}
+.side{display:grid;gap:16px}
+.ctl label{display:flex;justify-content:space-between;font-size:15px;margin-bottom:2px}
+.ctl output{font:700 22px/1 "Caveat",cursive;color:var(--plum)}
+.ctl .cx,.ctl output.cx{color:var(--teal)}.ctl .cy,.ctl output.cy{color:var(--ochre)}.ctl .cr{color:var(--plum)}
+.ctl label .sym{font-family:"Nunito",sans-serif;font-weight:700}
+input[type=range]{width:100%;height:44px;accent-color:var(--plum);margin:0}
+input.rx{accent-color:var(--teal)}input.ry{accent-color:var(--ochre)}
+.toggles{display:grid;gap:4px;margin:6px 0 10px}
+.toggles label{display:flex;justify-content:flex-start;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer;margin:0}
+.toggles input{width:20px;height:20px;accent-color:var(--plum)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num{border-radius:14px;padding:10px 12px;background:var(--bg)}
+.num span{display:block;font-size:13px;color:var(--muted)}
+.num strong{font:700 34px/1.1 "Caveat",cursive;white-space:nowrap}
+.num.l1 strong{color:var(--plum)}.num.l2 strong{color:var(--rose)}.num.sv strong{color:var(--ochre)}
+.num.wait strong{font-size:14px!important;color:var(--muted)!important;font-weight:400!important;font-family:"Noto Sans SC"!important;white-space:normal}
+.cap{font-size:13px;color:var(--muted);margin:4px 2px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px}
+.cols p{margin:0 0 .8em;max-width:68ch}
+#insight{font-size:16px;border-left:3px solid var(--plum);padding:4px 0 4px 14px;margin:0 0 1.2em}
+#insight p{margin:0 0 .5em}
+details{border-top:1.5px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:500;min-height:32px}
+details p,details li{max-width:72ch}
+.math{font-family:"Noto Serif SC",serif;background:var(--bg);border-radius:12px;padding:10px 14px;overflow-x:auto;white-space:nowrap;margin:.4em 0 .8em}
+.nextgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.nx{display:block;background:var(--paper);border:1.5px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink);text-decoration:none}.nx.plan{background:transparent;border-style:dashed}.nx:hover{border-color:var(--muted)}
+.nx small{display:block;margin-top:6px;padding-top:6px;border-top:.5px solid var(--line);font-size:13.5px;line-height:1.6;color:var(--muted)}
+.nextsec+.nextsec{margin-top:28px}
+.nx span{display:block;font-size:13px;color:var(--muted)}.nx em{display:block;font-style:normal;font:600 20px "Caveat",cursive;color:var(--plum)}
+footer{color:var(--muted);font-size:14px}
+.figcap{display:none}
+svg text{font-family:"Nunito",sans-serif}
+.halo{paint-order:stroke;stroke:var(--paper);stroke-width:4px;stroke-linejoin:round}
+a{color:var(--plum)}
+
+/* 矩阵（同第 1 页） */
+.matrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.matrow .lhs{font:600 18px "Nunito"}
+.mat{position:relative;display:grid;grid-template-columns:auto auto;gap:2px 6px;padding:2px 10px}
+.mat::before,.mat::after{content:"";position:absolute;top:0;bottom:0;width:7px;border:1.5px solid var(--ink)}
+.mat::before{left:0;border-right:0;border-radius:4px 0 0 4px}.mat::after{right:0;border-left:0;border-radius:0 4px 4px 0}
+.mat span{font:700 18px/1.5 "Nunito";text-align:right;min-width:4.2ch;padding:0 4px;font-variant-numeric:tabular-nums}
+.mat .x{color:var(--teal)}.mat .y{color:var(--ochre)}.mat .xy{color:var(--plum)}.mat .k{color:var(--ink)}
+.mat.sm span{font-size:15px;min-width:3.6ch}
+
+/* 图 1 */
+.f1box{position:relative;aspect-ratio:1;max-width:620px;margin:0 auto}.f1box>svg{position:absolute;inset:0;width:100%;height:100%}
+#hdl{cursor:grab;touch-action:none}#hdl:focus{outline:none}#hdl:focus-visible .ring{stroke:var(--plum);stroke-width:3}
+/* 图 2 */
+.f2box{position:relative}.f2box>svg{display:block;width:100%;height:280px;cursor:crosshair}
+.f2box.locked svg{filter:blur(6px);opacity:.45;pointer-events:none}
+.f2box .lock{display:none;position:absolute;inset:0;place-items:center;text-align:center;font:500 21px "Caveat",cursive;color:var(--muted)}
+.f2box.locked .lock{display:grid}
+/* 图 3 */
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px}
+@media(max-width:700px){.minis{grid-template-columns:1fr}}
+.minis input[type=range]{height:40px}
+.lab3{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.lab3{grid-template-columns:minmax(0,1fr)}}
+.f3box{position:relative;aspect-ratio:1;max-width:560px}.f3box>svg{position:absolute;inset:0;width:100%;height:100%}
+.stepno{font:600 15px "Nunito";color:var(--plum)}
+#say3{font-size:15.5px;margin:6px 0 0}
+#end3{font-size:14.5px;margin:10px 0 0;color:var(--muted)}
+#end3 .mat{display:inline-grid;vertical-align:middle;margin:0 4px}
+.speed{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.speed button{min-width:52px;padding:8px 10px}
+/* 图 4 */
+.mini{display:grid;grid-template-columns:minmax(0,280px) 1fr;gap:16px;align-items:center}
+@media(max-width:560px){.mini{grid-template-columns:1fr}}
+.mini .sq{position:relative;aspect-ratio:1;max-width:280px}.mini .sq>svg{position:absolute;inset:0;width:100%;height:100%}
+
+:root[data-style=d] h1{font-weight:600}
+:root[data-style=d] h2{font-weight:600;border-top:.5px solid var(--line);padding-top:12px}
+:root[data-style=d] .sheet{border-radius:10px;box-shadow:0 1px 2px rgba(90,70,50,.06);border:.5px solid var(--line)}
+:root[data-style=d] .num{border-radius:8px}
+:root[data-style=d] .num strong{font:600 24px/1.15 "Nunito",sans-serif}
+:root[data-style=d] .ctl output{font:600 20px/1.1 "Nunito",sans-serif}
+:root[data-style=d] button,:root[data-style=d] .nx{border-radius:8px}
+:root[data-style=d] .figcap{display:block;font-size:13px;color:var(--muted);padding:6px 6px 0}
+:root[data-style=d] .figcap b{color:var(--ink);font-weight:500}
+:root[data-style=d] .hint{font:400 13px "Noto Sans SC";padding-top:4px}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="wash" viewBox="0 0 760 300" aria-hidden="true">
+    <defs><filter id="wc" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="11"/><feDisplacementMap in="SourceGraphic" scale="70"/><feGaussianBlur stdDeviation="6"/></filter></defs>
+    <g filter="url(#wc)"><ellipse cx="520" cy="135" rx="215" ry="78" fill="var(--plum)" opacity=".36" transform="rotate(-24 520 135)"/><ellipse cx="520" cy="135" rx="80" ry="40" fill="var(--rose)" opacity=".32" transform="rotate(66 520 135)"/><ellipse cx="300" cy="90" rx="120" ry="55" fill="var(--ochre)" opacity=".3" transform="rotate(12 300 90)"/></g>
+  </svg>
+  <div class="wrap">
+    <nav class="nav"><a class="word" href="../index.html"><b>Qi</b>rious</a><a class="who" href="../me.html"><i>淇</i>淇思工坊</a></nav>
+    <div class="kicker" id="kicker">多元统计</div>
+    <h1>椭圆的长轴和短轴<br>是从哪里来的？</h1>
+    <p class="lede">上一页里，协方差矩阵 Σ 决定了椭圆的形状：向哪边斜、有多扁。可是长轴为什么恰好指向那个方向？又有多长？答案藏在一个问题里：一个矩阵作用在向量上时，有没有哪些方向，是它只拉伸、不转动的？</p>
+  </div>
+</header>
+
+<section class="band" style="padding-top:8px">
+  <div class="wrap">
+    <h2>先猜一下</h2>
+    <div class="guess" role="group" aria-label="先猜一下">
+      <p class="q"><b>先猜一下：</b>用矩阵 Σ 去乘一个向量 v，结果 Σv 一般会指向别的方向。在所有方向里，Σv 仍然和 v 落在<b>同一条直线上</b>的，有几条？</p>
+      <button data-g="none">一条也没有</button><button data-g="one">只有一条</button><button data-g="two">两条，而且互相垂直</button><button data-g="all">每个方向都是</button>
+    </div>
+  </div>
+</section>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>动手试</h2>
+    <div class="lab">
+      <div class="col">
+        <div class="sheet">
+          <div class="f1box" id="f1box"><svg id="f1" role="img" aria-label="向量 v 与 Σv"><g id="f1dyn"></g>
+            <g id="hdl" tabindex="0" role="slider" aria-label="向量 v 的方向（用左右方向键转动，按住 Shift 每次转 10 度）" aria-valuemin="0" aria-valuemax="359" aria-valuenow="60"><circle class="hit" r="22" fill="transparent"/><circle class="ring" r="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.4"/></g></svg></div>
+          <div class="figcap"><b>图 1</b>　拖动黑色向量 v（只改方向，长度始终为 1），黄色向量是 Σv。黄色虚线椭圆是 Σ 把整个单位圆变成的样子，它的半轴是 λ₁、λ₂，比第 1 页的 1σ 椭圆（半轴 √λ₁、√λ₂）更长更扁，但方向相同。</div>
+          <div class="hint">拖动 v 尖端的圆形把手（也可以点它后用方向键）· 浅色箭头是另外 12 个方向和它们的像</div>
+        </div>
+        <div class="sheet">
+          <div class="f2box locked" id="f2box"><svg id="f2" role="img" aria-label="v 转半圈时，Σv 与 v 的夹角和拉伸倍数"></svg><div class="lock">先猜一下，再揭晓</div></div>
+          <div class="figcap"><b>图 2</b>　让 v 转半圈：上图是 Σv 偏离 v 的角度，下图是 Σv 的长度。两条竖线是特征方向。</div>
+          <div class="hint">点图上任意位置，图 1 里的 v 会跳到那个方向。</div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="sheet ctl">
+          <label for="sx"><span>x 的标准差 <span class="sym cx">σx</span></span><output id="sxOut" class="cx">1.50</output></label>
+          <input type="range" id="sx" class="rx" data-k="sx" min="0.3" max="1.8" step="0.05" value="1.5">
+          <label for="sy"><span>y 的标准差 <span class="sym cy">σy</span></span><output id="syOut" class="cy">1.00</output></label>
+          <input type="range" id="sy" class="ry" data-k="sy" min="0.3" max="1.8" step="0.05" value="1">
+          <label for="rho"><span>相关系数 <span class="sym cr">ρ</span></span><output id="rhoOut">0.60</output></label>
+          <input type="range" id="rho" data-k="rho" min="-0.95" max="0.95" step="0.01" value="0.6">
+          <div class="toggles"><label><input type="checkbox" id="showRef" checked>显示更多方向</label></div>
+          <div class="row"><button id="spin">自动转一圈</button><button id="toV1" hidden>跳到 v₁</button><button id="toV2" hidden>跳到 v₂</button><button id="reset">恢复默认</button></div>
+        </div>
+        <div class="sheet">
+          <div class="matrow"><span class="lhs">Σ =</span><div class="mat" id="matS"><span class="x"></span><span class="xy"></span><span class="xy"></span><span class="y"></span></div></div>
+          <p class="cap">和第 1 页相同：左上 σx²，右下 σy²，非对角 ρσxσy。</p>
+        </div>
+        <div class="sheet">
+          <div class="nums">
+            <div class="num"><span>v 的方向 φ</span><strong id="phiOut">–</strong></div>
+            <div class="num sv"><span>Σv 与 v 的夹角</span><strong id="angOut">–</strong></div>
+            <div class="num sv"><span>拉伸倍数 ‖Σv‖</span><strong id="lenOut">–</strong></div>
+            <div class="num wait" id="thBox"><span>v₁ 与 x 轴的夹角 θ</span><strong id="thOut">猜完后显示</strong></div>
+            <div class="num l1 wait" id="l1Box"><span>λ₁（较大）</span><strong id="l1Out">猜完后显示</strong></div>
+            <div class="num l2 wait" id="l2Box"><span>λ₂（较小）</span><strong id="l2Out">猜完后显示</strong></div>
+          </div>
+          <p class="cap">夹角为正表示 Σv 在 v 的逆时针一侧。θ 和第 1 页“长轴与 x 轴的夹角”是同一个数。</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>刚才发生了什么</h2>
+    <div id="insight" aria-live="polite"></div>
+    <div class="cols">
+      <div>
+        <p><b>矩阵是一种“变换”。</b>乘上 Σ，平面上每个向量都会被搬到一个新位置。图 1 里的浅色箭头显示，大多数方向都被转了一下。</p>
+        <p><b>特征向量：只拉伸、不转动的方向。</b>如果 Σv 和 v 在同一条直线上，就写成 Σv = λv。v 叫<b>特征向量（eigenvector）</b>，λ 叫<b>特征值（eigenvalue）</b>，是这个方向被拉伸的倍数。</p>
+        <p><b>协方差矩阵很“规矩”。</b>Σ 是<b>对称矩阵（symmetric matrix）</b>，对称矩阵的特征值都是实数，特征向量互相垂直（这叫<b>谱定理（spectral theorem）</b>）。所以总能找到两条垂直的方向，图 2 里的两条竖线永远相隔 90°。</p>
+      </div>
+      <div>
+        <p><b>拉伸最多和最少的方向，就是特征方向。</b>图 2 下方的曲线在特征方向上取到最大值 λ₁ 和最小值 λ₂。</p>
+        <p><b>回到椭圆。</b>第 1 页的 1σ 椭圆可以看成单位圆被 Σ<sup>1/2</sup> 变换的结果。它沿 v₁ 拉伸 √λ₁ 倍、沿 v₂ 拉伸 √λ₂ 倍，所以长轴指向 v₁，半轴长是 √λ₁ 和 √λ₂。注意，图 1 里的黄色虚线椭圆是 Σ 本身作用的结果，半轴是 λ₁、λ₂：两个椭圆方向相同，长度不同。下面的动画把 Σ<sup>1/2</sup> 拆成三步。</p>
+        <p>λ₁ 还有一个统计意义：把点投影到 v₁ 方向上，得到的方差正好是 λ₁，而且没有哪个方向比它更大。这就是<a id="pcaLink" href="../index.html#pca">主成分分析</a>的出发点。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>圆是怎样变成椭圆的</h2>
+    <div class="sheet ctl" style="margin-bottom:16px">
+      <div class="minis">
+        <div><label for="sx2"><span>x 的标准差 <span class="sym cx">σx</span></span><output id="sx2Out" class="cx">1.50</output></label><input type="range" id="sx2" class="rx" data-k="sx" min="0.3" max="1.8" step="0.05" value="1.5"></div>
+        <div><label for="sy2"><span>y 的标准差 <span class="sym cy">σy</span></span><output id="sy2Out" class="cy">1.00</output></label><input type="range" id="sy2" class="ry" data-k="sy" min="0.3" max="1.8" step="0.05" value="1"></div>
+        <div><label for="rho2"><span>相关系数 <span class="sym cr">ρ</span></span><output id="rho2Out">0.60</output></label><input type="range" id="rho2" data-k="rho" min="-0.95" max="0.95" step="0.01" value="0.6"></div>
+      </div>
+      <p class="cap">这三个滑块和上面图 1 旁边的滑块是同步的。</p>
+    </div>
+    <div class="lab3">
+      <div class="sheet">
+        <div class="f3box" id="f3box"><svg id="f3" role="img" aria-label="单位圆、网格和点云被逐步变换"></svg></div>
+        <div class="figcap"><b>图 3</b>　把“圆 → 椭圆”拆成三步：转正、沿坐标轴拉伸、转回。每一帧都是用当时的矩阵真实变换出来的。</div>
+        <div class="hint">紫色实线：被变换的单位圆 · 紫色虚线：目标（第 1 页的 1σ 椭圆）· 紫、玫瑰色圆点：v₁、v₂ 方向上的点 · 灰点：300 个标准正态点</div>
+      </div>
+      <div class="side">
+        <div class="sheet">
+          <div class="row" role="group" aria-label="动画控制">
+            <button id="play">播放</button><button id="prev">上一步</button><button id="next">下一步</button><button id="reset3">重置</button>
+          </div>
+          <div class="speed" id="speedBox" style="margin-top:10px" role="group" aria-label="速度">速度<button data-sp="slow">慢</button><button data-sp="mid" aria-pressed="true">中</button><button data-sp="fast">快</button></div>
+        </div>
+        <div class="sheet">
+          <div class="stepno" id="stepNo"></div>
+          <p id="say3" aria-live="polite"></p>
+          <p id="end3"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>按兴趣深入</h2>
+    <details><summary>数学：具体在算什么</summary>
+      <p><b>1. 定义。</b>Σv = λv（v ≠ 0）⇔ (Σ − λI)v = 0 有非零解 ⇔ det(Σ − λI) = 0。</p>
+      <p><b>2. 求特征值。</b>设 Σ = [ a　b ; b　d ]，其中 a = σx²，d = σy²，b = ρσxσy：</p>
+      <div class="math">det(Σ − λI) = λ² − (a + d)λ + (ad − b²) = 0</div>
+      <div class="math">λ₁,₂ = (a + d)/2 ± √( ((a − d)/2)² + b² )</div>
+      <p>这就是第 1 页给出的公式。根号里的量不会是负数，所以对称矩阵的特征值总是实数。</p>
+      <p><b>3. 两个有用的关系。</b>λ₁ + λ₂ = a + d = σx² + σy²（迹），λ₁λ₂ = ad − b² = det Σ。后者解释了第 1 页“椭圆面积 ∝ √det Σ”：kσ 椭圆的面积 = πk²√(λ₁λ₂)。</p>
+      <p><b>4. 特征向量与倾斜角。</b>b ≠ 0 时，v₁ ∝ (b, λ₁ − a)。由此可以推出</p>
+      <div class="math">tan 2θ = 2b / (a − d)　⇒　θ = ½ · atan2(2ρσxσy, σx² − σy²)</div>
+      <p>也就是第 1 页的倾斜角公式（atan2 负责选对象限，让 θ 指向 λ₁ 而不是 λ₂ 的方向）。</p>
+      <p><b>5. 为什么对称矩阵的特征向量互相垂直。</b>若 Σv₁ = λ₁v₁，Σv₂ = λ₂v₂，λ₁ ≠ λ₂，则</p>
+      <div class="math">λ₁ (v₁·v₂) = (Σv₁)·v₂ = v₁·(Σv₂) = λ₂ (v₁·v₂)</div>
+      <p>所以 (λ₁ − λ₂)(v₁·v₂) = 0，只能 v₁·v₂ = 0。中间一步用到了 Σ = Σᵀ。</p>
+      <p><b>6. 谱分解。</b>Σ = QΛQᵀ，其中 Q = [v₁ v₂]（两列都是单位向量）是一个旋转矩阵，Λ = diag(λ₁, λ₂)。于是</p>
+      <div class="math">Σ<sup>1/2</sup> = Q Λ<sup>1/2</sup> Qᵀ = R(θ) · diag(√λ₁, √λ₂) · R(−θ)</div>
+      <p>从右往左读，就是图 3 的三步：转正、拉伸、转回。</p>
+      <p><b>7. 为什么椭圆的半轴是 √λ。</b>在特征向量的坐标里（u = Qᵀx），二次型变成</p>
+      <div class="math">xᵀΣ⁻¹x = u₁²/λ₁ + u₂²/λ₂</div>
+      <p>令它等于 k²，就是半轴为 k√λ₁、k√λ₂ 的标准椭圆。</p>
+      <p><b>8. 拉伸倍数的最大最小值。</b>‖Σv‖² = vᵀΣ²v。Σ² 的特征向量和 Σ 相同、特征值为 λ²，所以单位向量 v 的拉伸倍数在 λ₂ 和 λ₁ 之间，并在特征方向上取到（图 2 下方）。</p>
+      <p><b>9. 提醒：这些结论只对对称矩阵成立。</b>下面是一个非对称矩阵 A = [ 1.5　1 ; 0　0.8 ]：</p>
+      <div class="mini">
+        <div class="sq"><svg id="f4" role="img" aria-label="非对称矩阵 A 把单位圆变成的椭圆、椭圆的轴和 A 的特征方向"></svg></div>
+        <div><p id="f4txt"></p><p>对非对称矩阵，特征方向不一定互相垂直，也不一定是椭圆的轴；椭圆的轴由另一种分解（<b>奇异值分解，SVD</b>）给出。协方差矩阵总是对称的，所以本页的结论对它总是成立。</p></div>
+      </div>
+      <div class="figcap" style="padding-left:0"><b>图 4</b>　非对称矩阵 A 的反例：特征方向（彩色）和椭圆的轴（灰色虚线）对不上。</div>
+      <p><b>10. 重根的情况。</b>λ₁ = λ₂ 当且仅当 b = 0 且 a = d，即 Σ = cI。这时每个方向都是特征方向，椭圆是圆。</p>
+    </details>
+    <details><summary>数据从哪里来</summary>
+      <p><b>图 1、图 2</b> 没有随机数据，全部由 Σ 直接计算。图 2 横轴取 361 个方向（每 0.5° 一个）。</p>
+      <p><b>图 3</b> 的点：300 个标准正态点 z（Box–Muller 方法，随机数生成器和前两页相同，固定种子 31），用 x = M z 变换，M 是当前这一帧的矩阵；动画结束时 M = Σ<sup>1/2</sup>。种子是挑过的：默认参数下，这 300 个点变换后的样本协方差矩阵各项和 Σ 的相对误差都在 2% 以内，方便看清“变成第 1 页那样的点云”。</p>
+      <p><b>和第 1 页的区别：</b>第 1 页用的是 Cholesky 因子 L（下三角矩阵），这一页用的是对称平方根 Σ<sup>1/2</sup>。两者都满足 M Mᵀ = Σ，所以变换出来的点服从同一个分布 N(0, Σ)；但同一个 z 会被搬到不同的位置。这一页用 Σ<sup>1/2</sup>，是因为它正好可以拆成“转、拉伸、转回”三步。目标虚线椭圆是按第 1 页的画法（L 作用在单位圆上）画的，它和 Σ<sup>1/2</sup> 作用在单位圆上得到的是同一个椭圆。</p>
+      <p><b>图 4</b> 是一个固定的示例矩阵，所有角度和长度都由程序实时计算。</p>
+    </details>
+    <details><summary>参考资料</summary>
+      <ul>
+        <li>Strang, G., <i>Introduction to Linear Algebra</i>，特征值与特征向量、对称矩阵（谱定理）相关章节。</li>
+        <li>Johnson, R. A. &amp; Wichern, D. W., <i>Applied Multivariate Statistical Analysis</i>，第 2 章（矩阵代数：谱分解与矩阵平方根）和第 4 章（等高线椭圆的轴）。</li>
+      </ul>
+    </details>
+    <details><summary>可以接着问的问题</summary>
+      <ul>
+        <li>把点投影到 v₁ 方向上，方差为什么正好是 λ₁？→ 主成分分析</li>
+        <li>用 Σ⁻¹ 量距离时，特征值小的方向会怎样？→ 马氏距离</li>
+        <li>三维的协方差矩阵有几个特征向量？它们还互相垂直吗？（3 个；是，只要矩阵对称）</li>
+        <li>如果 λ₂ 接近 0，椭圆会怎样？数据意味着什么？（几乎压成一条线；两个变量几乎完全线性相关）</li>
+        <li>为什么岭回归会在特征值小的方向上收缩得最多？→ 正则化（机器学习基础）</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+    <div id="nextBox"><h2>接着看</h2><p><a href="../index.html">回到首页的知识地图</a></p></div>
+  </div></section>
+<footer class="band wrap" style="padding-top:0">Qirious　｜　所有向量、椭圆、曲线和动画的每一帧都是实时计算的。</footer>
+
+<script src="../pages.js"></script>
+<script>
+// 顶部专题名、底部“先看 / 接着看 / 相关内容”和主成分分析的链接都从 pages.js 生成
+{
+const {byId,seriesOf,linksOf}=window.QIRIOUS,ID='eigen',me=byId[ID],K=linksOf(ID);
+document.getElementById('kicker').textContent=seriesOf(me).name;
+const card=({page:o,why})=>`<a class="nx ${o.status}" href="${o.url?'../'+o.url:'../index.html#'+o.id}"><span>${o.status==='done'?'已完成':'计划中'}${o.series!==me.series?' · '+seriesOf(o).name:''}</span>${o.q}<em>${o.short}</em><small>${why}</small></a>`;
+const sec=(title,items)=>items.length?`<div class="nextsec"><h2>${title}</h2><div class="nextgrid">${items.map(card).join('')}</div></div>`:'';
+document.getElementById('nextBox').innerHTML=sec('先看',K.prev)+sec('接着看',K.next)+sec('相关内容',[...K.rel,...K.cmp]);
+const pc=byId.pca;if(pc&&pc.url)document.getElementById('pcaLink').href='../'+pc.url;
+}
+</script>
+
+<script>
+(()=>{
+// ── 数学部分（已用 Node 单独验证） ──
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gaussPairs(seed,n){const r=rng(seed),g=()=>Math.sqrt(-2*Math.log(r()+1e-12))*Math.cos(2*Math.PI*r());return Array.from({length:n},()=>[g(),g()])}
+// Σ 的三个数：a = σx²，b = ρσxσy，d = σy²
+const sig=(sx,sy,rho)=>({a:sx*sx,b:rho*sx*sy,d:sy*sy});
+// 对称矩阵的特征值 λ1 ≥ λ2 与 v1 的方向角 θ（弧度，(−90°, 90°]），与第 1 页 axes() 相同
+function eigSym({a,b,d}){const m=(a+d)/2,r=Math.hypot((a-d)/2,b);
+  let th=0.5*Math.atan2(2*b,a-d);if(th<=-Math.PI/2+1e-12)th+=Math.PI;return{l1:m+r,l2:m-r,theta:th}}
+const isScalar=({a,b,d})=>Math.abs(b)<1e-9&&Math.abs(a-d)<1e-9;
+const mul=(A,B)=>[[A[0][0]*B[0][0]+A[0][1]*B[1][0],A[0][0]*B[0][1]+A[0][1]*B[1][1]],[A[1][0]*B[0][0]+A[1][1]*B[1][0],A[1][0]*B[0][1]+A[1][1]*B[1][1]]];
+const app=(M,x,y)=>[M[0][0]*x+M[0][1]*y,M[1][0]*x+M[1][1]*y];
+const rot=al=>[[Math.cos(al),-Math.sin(al)],[Math.sin(al),Math.cos(al)]];
+const diag=(p,q)=>[[p,0],[0,q]];
+const Smat=({a,b,d})=>[[a,b],[b,d]];
+// Σv 与 v 的带符号夹角（Σv 在 v 的逆时针一侧为正）
+function signedAngle(S,vx,vy){const [sx,sy]=app(Smat(S),vx,vy);return Math.atan2(vx*sy-vy*sx,vx*sx+vy*sy)}
+// Σ^{1/2} = R(θ) · diag(√λ1, √λ2) · R(−θ)；Σ = cI 时 θ 取 0
+function sqrtS(S){const e=eigSym(S),th=isScalar(S)?0:e.theta;return mul(mul(rot(th),diag(Math.sqrt(e.l1),Math.sqrt(e.l2))),rot(-th))}
+// 图 3 的变换矩阵：pos ∈ [0, 3]，整数处是每一步的终点
+function stepM(S,pos){const e=eigSym(S),th=isScalar(S)?0:e.theta,r1=Math.sqrt(e.l1),r2=Math.sqrt(e.l2);
+  if(pos<=0)return diag(1,1);
+  if(pos<=1)return rot(-th*pos);
+  if(pos<=2){const t=pos-1;return mul(diag(1+(r1-1)*t,1+(r2-1)*t),rot(-th))}
+  const t=Math.min(pos,3)-2;return mul(mul(rot(th*t),diag(r1,r2)),rot(-th))}
+// 一般 2×2 实矩阵的特征值与特征方向（假定特征值为实数且不相等）
+function eigGen(A){const [[a,b],[c,d]]=A,tr=a+d,det=a*d-b*c,disc=Math.sqrt(tr*tr/4-det),L=[tr/2+disc,tr/2-disc];
+  return L.map(l=>{let v=Math.abs(b)>1e-12?[b,l-a]:Math.abs(c)>1e-12?[l-d,c]:(Math.abs(l-a)<1e-12?[1,0]:[0,1]);const n=Math.hypot(...v);return{l,v:[v[0]/n,v[1]/n]}})}
+// 图 4：椭圆的轴 = A Aᵀ 的特征向量（左奇异向量），半轴 = 奇异值
+function svdAxes(A){const T=mul(A,[[A[0][0],A[1][0]],[A[0][1],A[1][1]]]),e=eigSym({a:T[0][0],b:T[0][1],d:T[1][1]});
+  return{s1:Math.sqrt(e.l1),s2:Math.sqrt(Math.max(e.l2,0)),theta:e.theta}}
+// 两条直线（方向角，弧度）之间的夹角，取 [0°, 90°]
+const lineGap=(p,q)=>{let g=Math.abs(p-q)%Math.PI;if(g>Math.PI/2)g=Math.PI-g;return g};
+// 第 1 页的画法：Cholesky 因子 L 作用在单位圆上
+const cholL=(sx,sy,rho)=>[[sx,0],[rho*sy,sy*Math.sqrt(1-rho*rho)]];
+
+// ── 工具 ──
+const $=id=>document.getElementById(id);
+const DEG=180/Math.PI,TAU=2*Math.PI;
+const f2=v=>Math.abs(v)<.005?'0.00':(v<0?'−':'')+Math.abs(v).toFixed(2);
+const f1=v=>Math.abs(v)<.05?'0.0':(v<0?'−':'')+Math.abs(v).toFixed(1);
+const mod=(x,m)=>((x%m)+m)%m;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const marker=(id,c)=>`<marker id="${id}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="${c}"/></marker>`;
+const rough=`<filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter>`;
+
+// ── 状态 ──
+const DEF={sx:1.5,sy:1,rho:.6};
+let st={...DEF},ang=60/DEG,guess=null,showRef=true,Rc=null,spinning=null;
+const S=()=>sig(st.sx,st.sy,st.rho);
+const names={none:'一条也没有',one:'只有一条',two:'两条，而且互相垂直',all:'每个方向都是'};
+
+// ── 图 1 ──
+const svg1=$('f1'),dyn=$('f1dyn'),hdl=$('hdl');let G1=null;
+function drawF1(){const W=svg1.clientWidth;if(!W)return false;const Sg=S(),e=eigSym(Sg),M=Smat(Sg),sc=isScalar(Sg);
+  const Rt=Math.max(1.3,1.15*e.l1);if(Rc===null||reduce.matches)Rc=Rt;else Rc+=(Rt-Rc)*.22;const settling=Math.abs(Rt-Rc)>1e-3*Rt;if(!settling)Rc=Rt;
+  const cx=W/2,cy=W/2,half=W/2-10,k=half/Rc,P=(x,y)=>[cx+x*k,cy-y*k];G1={cx,cy,k};
+  const vx=Math.cos(ang),vy=Math.sin(ang),[wx,wy]=app(M,vx,vy),al=signedAngle(Sg,vx,vy),len=Math.hypot(wx,wy);
+  const step=Rc<=2.2?.5:Rc<=4.6?1:2,ticks=[];for(let t=step;t<Rc*.97;t+=step)ticks.push(t);
+  const fs=W<420?11:12;
+  const arrow=(x,y,c,wd,mk,op=1)=>{const [X,Y]=P(x,y);return`<line x1="${cx}" y1="${cy}" x2="${X.toFixed(1)}" y2="${Y.toFixed(1)}" stroke="${c}" stroke-width="${wd}" stroke-linecap="round" opacity="${op}" marker-end="url(#${mk})"/>`};
+  let h=`<defs>${rough}${marker('mI','var(--ink)')}${marker('mO','var(--ochre)')}${marker('mM','var(--muted)')}</defs>`;
+  // 网格与坐标轴（手绘滤镜只用在网格上）
+  h+=`<g filter="url(#rough)" stroke="var(--line)" stroke-width="1.1" fill="none">${ticks.flatMap(t=>[t,-t]).map(t=>{const [X]=P(t,0),[,Y]=P(0,t);return`<line x1="${X}" x2="${X}" y1="${cy-half}" y2="${cy+half}" stroke-dasharray="2 6"/><line y1="${Y}" y2="${Y}" x1="${cx-half}" x2="${cx+half}" stroke-dasharray="2 6"/>`}).join('')}</g>
+  <g stroke="var(--muted)" stroke-width="1" opacity=".6"><line x1="${cx-half}" x2="${cx+half}" y1="${cy}" y2="${cy}"/><line y1="${cy-half}" y2="${cy+half}" x1="${cx}" x2="${cx}"/></g>
+  <g fill="var(--muted)" font-size="${fs}">${ticks.filter(t=>Math.abs(t-Math.round(t))<1e-9).map(t=>{const [X]=P(t,0),[,Y]=P(0,t);return`<text x="${X}" y="${cy+15}" text-anchor="middle">${t}</text><text x="${cx-6}" y="${Y+4}" text-anchor="end">${t}</text>`}).join('')}</g>`;
+  // 单位圆
+  h+=`<circle cx="${cx}" cy="${cy}" r="${k}" fill="none" stroke="var(--muted)" stroke-width="1.4" opacity=".55"/>`;
+  // Σ 作用后的椭圆
+  let ep='';for(let i=0;i<=120;i++){const t=TAU*i/120,[x,y]=app(M,Math.cos(t),Math.sin(t)),[X,Y]=P(x,y);ep+=(i?'L':'M')+X.toFixed(1)+' '+Y.toFixed(1)}
+  h+=`<path d="${ep}Z" fill="none" stroke="var(--ochre)" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+  // 12 个参考方向
+  if(showRef)for(let i=0;i<12;i++){const t=TAU*i/12,ux=Math.cos(t),uy=Math.sin(t),[sx_,sy_]=app(M,ux,uy),[A,B]=P(ux,uy),[C,D]=P(sx_,sy_);
+    h+=`<line x1="${A}" y1="${B}" x2="${C}" y2="${D}" stroke="var(--muted)" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>${arrow(ux,uy,'var(--muted)',1.2,'mM',.45)}<line x1="${cx}" y1="${cy}" x2="${C}" y2="${D}" stroke="var(--ochre)" stroke-width="1.2" opacity=".4"/><circle cx="${C}" cy="${D}" r="2.2" fill="var(--ochre)" opacity=".6"/>`}
+  // 特征方向（猜之后）
+  // 特征方向（猜之后）；标签放在离 Σv 尖端更远的那一端，避免和“Σv”挤在一起
+  if(guess&&!sc){for(const [t,c,lab] of [[e.theta,'var(--plum)','v₁'],[e.theta+Math.PI/2,'var(--rose)','v₂']]){let ux=Math.cos(t),uy=Math.sin(t);const [A,B]=P(-ux*Rc*1.5,-uy*Rc*1.5),[C,D]=P(ux*Rc*1.5,uy*Rc*1.5);
+    if(Math.hypot(ux*Rc*.86-wx,uy*Rc*.86-wy)<Math.hypot(-ux*Rc*.86-wx,-uy*Rc*.86-wy)){ux=-ux;uy=-uy}
+    const [L1,L2]=P(ux*Rc*.86,uy*Rc*.86),nx=-uy,ny=ux;
+    h+=`<line x1="${A}" y1="${B}" x2="${C}" y2="${D}" stroke="${c}" stroke-width="1.6" stroke-dasharray="9 6"/><text class="halo" x="${L1+nx*14}" y="${L2-ny*14+5}" text-anchor="middle" fill="${c}" font-size="${fs+3}" font-weight="700">${lab}</text>`}}
+  // 是否落在特征方向上
+  const aligned=sc||Math.abs(al*DEG)<.5,onV1=!sc&&lineGap(ang,e.theta)<=lineGap(ang,e.theta+Math.PI/2);
+  if(aligned){const far=Math.max(1,len),[X,Y]=P(vx*far,vy*far),c=sc?'var(--plum)':onV1?'var(--plum)':'var(--rose)';h+=`<line x1="${cx}" y1="${cy}" x2="${X}" y2="${Y}" stroke="${c}" stroke-width="7" stroke-linecap="round" opacity=".35"/>`}
+  // Σv 与 v
+  h+=arrow(wx,wy,'var(--ochre)',2.8,'mO')+arrow(vx,vy,'var(--ink)',2.6,'mI');
+  const [WX,WY]=P(wx,wy);h+=`<text class="halo" x="${WX+(wx>=0?8:-8)}" y="${WY+(wy>=0?-8:16)}" text-anchor="${wx>=0?'start':'end'}" fill="var(--ochre)" font-size="${fs+2}" font-weight="700">Σv</text>`;
+  // 夹角弧
+  if(!aligned){const r=Math.max(14,Math.min(60,.55*Math.min(k,len*k))),a0=ang,a1=ang+al,[A,B]=[cx+r*Math.cos(a0),cy-r*Math.sin(a0)],[C,D]=[cx+r*Math.cos(a1),cy-r*Math.sin(a1)],am=(a0+a1)/2;
+    h+=`<path d="M${A} ${B}A${r} ${r} 0 0 ${al>0?0:1} ${C} ${D}" fill="none" stroke="var(--ochre)" stroke-width="2"/><text class="halo" x="${cx+(r+16)*Math.cos(am)}" y="${cy-(r+16)*Math.sin(am)+4}" text-anchor="middle" fill="var(--ochre)" font-size="${fs+1}" font-weight="700">${f1(al*DEG)}°</text>`}
+  else{const l=sc?e.l1:onV1?e.l1:e.l2,msg=sc?`每个方向都没变！Σv = ${f2(l)}·v`:`方向没变！Σv = λ${onV1?'₁':'₂'}v，λ${onV1?'₁':'₂'} = ${f2(l)}`;
+    h+=`<text class="halo" x="${cx}" y="${cy+half-8}" text-anchor="middle" fill="${sc||onV1?'var(--plum)':'var(--rose)'}" font-size="${fs+3}" font-weight="700">${msg}</text>`}
+  dyn.innerHTML=h;
+  const [HX,HY]=P(vx,vy);hdl.setAttribute('transform',`translate(${HX.toFixed(1)} ${HY.toFixed(1)})`);
+  const phi=mod(ang*DEG,360);hdl.setAttribute('aria-valuenow',Math.round(phi)%360);hdl.setAttribute('aria-valuetext',`v 的方向 ${f1(mod(ang*DEG,180))} 度，Σv 偏转 ${f1(al*DEG)} 度`);
+  svg1.setAttribute('aria-label',`图 1：v 指向 ${f1(mod(ang*DEG,180))} 度，Σv 偏转 ${f1(al*DEG)} 度，长度 ${f2(len)}`);
+  return settling}
+
+// 拖动把手：沿单位圆取方向
+let drag=false;
+const setFromEvent=e=>{const r=svg1.getBoundingClientRect();if(!G1)return;ang=mod(Math.atan2(-(e.clientY-r.top-G1.cy),e.clientX-r.left-G1.cx),TAU);schedule()};
+svg1.addEventListener('pointerdown',e=>{if(!e.target.closest('#hdl')&&e.pointerType!=='mouse')return;stopSpin();drag=true;svg1.setPointerCapture(e.pointerId);setFromEvent(e);e.preventDefault()});
+svg1.addEventListener('pointermove',e=>{if(drag)setFromEvent(e)});
+const endDrag=()=>{drag=false};svg1.addEventListener('pointerup',endDrag);svg1.addEventListener('pointercancel',endDrag);
+hdl.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(!d)return;e.preventDefault();stopSpin();ang=mod(ang+d*(e.shiftKey?10:1)/DEG,TAU);schedule()});
+
+// ── 图 2 ──
+const f2s=$('f2');let G2=null;
+function drawF2(){const W=f2s.clientWidth;if(!W)return;const small=W<520,H=small?250:280;f2s.style.height=H+'px';
+  const Sg=S(),e=eigSym(Sg),M=Smat(Sg),sc=isScalar(Sg),m={l:small?44:50,r:small?54:70,t:22,b:24},gap=26,ph=(H-m.t-m.b-gap)/2,pw=W-m.l-m.r;
+  const X=p=>m.l+p/180*pw;G2={m,pw};
+  const pts=[];for(let i=0;i<=360;i++){const p=i/2,vx=Math.cos(p/DEG),vy=Math.sin(p/DEG),[wx,wy]=app(M,vx,vy);pts.push({p,a:signedAngle(Sg,vx,vy)*DEG,s:Math.hypot(wx,wy)})}
+  const amax=Math.max(5,Math.ceil(Math.max(...pts.map(q=>Math.abs(q.a)))*1.1/5)*5),smax=Math.max(.5,e.l1*1.15);
+  const Ya=a=>m.t+(amax-a)/(2*amax)*ph,y2=m.t+ph+gap,Ys=s=>y2+(smax-s)/smax*ph;
+  const curve=(f,Y)=>pts.map((q,i)=>(i?'L':'M')+X(q.p).toFixed(1)+' '+Y(f(q)).toFixed(1)).join('');
+  const t1=mod(e.theta*DEG,180),t2=mod(t1+90,180),phi=mod(ang*DEG,180),vx=Math.cos(phi/DEG),vy=Math.sin(phi/DEG),[wx,wy]=app(M,vx,vy),ca=signedAngle(Sg,vx,vy)*DEG,cs=Math.hypot(wx,wy);
+  const fs=small?11:12;
+  let h=`<g stroke="var(--line)" fill="none"><rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" rx="4"/><rect x="${m.l}" y="${y2}" width="${pw}" height="${ph}" rx="4"/></g>
+  <g fill="var(--muted)" font-size="${fs}">${[0,45,90,135,180].map(p=>`<text x="${X(p)}" y="${H-6}" text-anchor="middle">${p}°</text>`).join('')}
+   <text x="${m.l-6}" y="${Ya(amax)+4}" text-anchor="end">${amax}°</text><text x="${m.l-6}" y="${Ya(0)+4}" text-anchor="end">0°</text><text x="${m.l-6}" y="${Ya(-amax)+4}" text-anchor="end">−${amax}°</text>
+   <text x="${m.l-6}" y="${Ys(0)+4}" text-anchor="end">0</text><text x="${m.l-6}" y="${Ys(smax)+8}" text-anchor="end">${smax.toFixed(1)}</text>
+   <text x="${m.l+2}" y="${m.t-7}">Σv 与 v 的夹角</text><text x="${m.l+2}" y="${y2-7}">拉伸倍数 ‖Σv‖</text></g>
+  <line x1="${m.l}" x2="${m.l+pw}" y1="${Ya(0)}" y2="${Ya(0)}" stroke="var(--muted)" stroke-width="1"/>`;
+  // λ 参考线
+  if(sc)h+=`<line x1="${m.l}" x2="${m.l+pw}" y1="${Ys(e.l1)}" y2="${Ys(e.l1)}" stroke="var(--plum)" stroke-dasharray="5 4"/><text x="${m.l+pw+4}" y="${Ys(e.l1)+4}" font-size="${fs}" fill="var(--plum)" font-weight="700">λ₁ = λ₂ = ${f2(e.l1)}</text>`;
+  else for(const [l,c,n] of [[e.l1,'var(--plum)','λ₁'],[e.l2,'var(--rose)','λ₂']])h+=`<line x1="${m.l}" x2="${m.l+pw}" y1="${Ys(l)}" y2="${Ys(l)}" stroke="${c}" stroke-dasharray="5 4"/><text x="${m.l+pw+4}" y="${Ys(l)+4}" font-size="${fs}" fill="${c}" font-weight="700">${n} = ${f2(l)}</text>`;
+  // 特征方向竖线
+  if(!sc)for(const [t,c] of [[t1,'var(--plum)'],[t2,'var(--rose)']])h+=`<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${y2+ph}" stroke="${c}" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+  h+=`<path d="${curve(q=>q.a,Ya)}" fill="none" stroke="var(--ochre)" stroke-width="2.2"/><path d="${curve(q=>q.s,Ys)}" fill="none" stroke="var(--ink)" stroke-width="2"/>
+  <line x1="${X(phi)}" x2="${X(phi)}" y1="${m.t}" y2="${y2+ph}" stroke="var(--ink)" stroke-width="1"/>
+  <circle cx="${X(phi)}" cy="${Ya(ca)}" r="4.5" fill="var(--ochre)" stroke="var(--paper)" stroke-width="1.5"/><circle cx="${X(phi)}" cy="${Ys(cs)}" r="4.5" fill="var(--ink)" stroke="var(--paper)" stroke-width="1.5"/>`;
+  f2s.innerHTML=h}
+f2s.addEventListener('click',e=>{if(!G2||!guess)return;const r=f2s.getBoundingClientRect(),p=(e.clientX-r.left-G2.m.l)/G2.pw*180;if(p<-5||p>185)return;stopSpin();ang=Math.max(0,Math.min(179.9,p))/DEG;schedule()});
+
+// ── 侧栏与动态解释 ──
+function drawSide(){const Sg=S(),e=eigSym(Sg),M=Smat(Sg),sc=isScalar(Sg),vx=Math.cos(ang),vy=Math.sin(ang),[wx,wy]=app(M,vx,vy);
+  const c=$('matS').children;[Sg.a,Sg.b,Sg.b,Sg.d].forEach((v,i)=>c[i].textContent=f2(v));
+  $('phiOut').textContent=f1(mod(ang*DEG,180))+'°';$('angOut').textContent=f1(signedAngle(Sg,vx,vy)*DEG)+'°';$('lenOut').textContent=f2(Math.hypot(wx,wy));
+  for(const [box,out,val] of [['thBox','thOut',sc?'圆，无确定方向':f1(e.theta*DEG)+'°'],['l1Box','l1Out',f2(e.l1)],['l2Box','l2Out',f2(e.l2)]]){
+    $(box).classList.toggle('wait',!guess);$(out).textContent=guess?val:'猜完后显示'}
+  $('toV1').hidden=$('toV2').hidden=!guess||sc}
+
+function insight(){const Sg=S(),e=eigSym(Sg),sc=isScalar(Sg),out=[],vx=Math.cos(ang),vy=Math.sin(ang),[wx,wy]=app(Smat(Sg),vx,vy),al=signedAngle(Sg,vx,vy);
+  const t1=mod(e.theta*DEG,180),t2=mod(t1+90,180);
+  if(guess){if(sc)out.push(`你猜的是“${names[guess]}”。现在 Σ 是单位矩阵的 c 倍（c = ${f2(e.l1)}），它只把每个向量乘上同一个数、不转动，所以每个方向都是特征方向，“每个方向都是”才是对的${guess==='all'?'，和你的猜测一致':''}。`);
+    else out.push(`你猜的是“${names[guess]}”。在当前的 Σ 下，有两条方向满足 Σv 与 v 共线：θ = ${f1(Math.min(t1,t2))}° 和 ${f1(Math.max(t1,t2))}°，它们正好互相垂直${guess==='two'?'，和你的猜测一致':''}。`)}
+  if(sc)out.push(`现在 v 指向 φ = ${f1(mod(ang*DEG,180))}°，Σv 和它方向相同，只是长度变成 ${f2(e.l1)} 倍。`);
+  else if(Math.abs(al*DEG)<.5){const one=lineGap(ang,e.theta)<=lineGap(ang,e.theta+Math.PI/2),l=one?e.l1:e.l2;
+    out.push(`现在 v 正好在 v${one?'₁':'₂'} 上，Σv 只是把它${l>=1?'拉长了':'缩短为原来的'} λ${one?'₁':'₂'} = ${f2(l)} 倍，方向没变。`)}
+  else out.push(`现在 v 指向 φ = ${f1(mod(ang*DEG,180))}°，Σv 偏转了 ${f1(al*DEG)}°，长度变成 ${f2(Math.hypot(wx,wy))}。${guess?'':'试着转动 v，找找有没有 Σv 不偏转的方向。'}`);
+  if(guess&&!sc){out.push(`把 v 转一圈，拉伸倍数在 λ₂ = ${f2(e.l2)} 和 λ₁ = ${f2(e.l1)} 之间变化，最大和最小恰好出现在两个特征方向上。`);
+    out.push(`第 1 页里这个 Σ 的 1σ 椭圆，长轴与 x 轴的夹角是 θ = ${f1(e.theta*DEG)}°，半轴长是 √λ₁ = ${f2(Math.sqrt(e.l1))} 和 √λ₂ = ${f2(Math.sqrt(e.l2))}。`);
+    if(Math.abs(st.rho)<.005)out.push(`ρ = 0 时 Σ 是对角矩阵，特征方向就是 x 轴和 y 轴，λ 就是 σx² 和 σy²（${f2(Sg.a)} 和 ${f2(Sg.d)}）。`);
+    else if(Math.abs(st.sx-st.sy)<1e-9)out.push(`σx = σy 时，特征方向固定在 45° 和 135°，ρ 只改变 λ 的大小（λ = σ²(1 ± ρ)，现在是 ${f2(st.sx*st.sx)} × (1 ± ${f2(Math.abs(st.rho))})）。`)}
+  $('insight').innerHTML=out.map(s=>`<p>${s}</p>`).join('')}
+
+// ── 渲染调度 ──
+let raf=0;
+function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;const more=drawF1();drawF2();drawSide();insight();if(more)schedule()})}
+
+// ── 自动转一圈（6 秒转 180°，每一帧真实计算） ──
+function stopSpin(){if(spinning){cancelAnimationFrame(spinning.id);spinning=null;$('spin').textContent='自动转一圈';$('spin').setAttribute('aria-pressed','false')}}
+$('spin').onclick=()=>{if(spinning){stopSpin();return}const a0=ang,t0=performance.now();$('spin').textContent='停止';$('spin').setAttribute('aria-pressed','true');
+  const tick=now=>{const p=Math.min(1,(now-t0)/6000);ang=mod(a0+p*Math.PI,TAU);schedule();if(p<1)spinning.id=requestAnimationFrame(tick);else stopSpin()};spinning={id:requestAnimationFrame(tick)}};
+$('toV1').onclick=()=>{stopSpin();ang=mod(eigSym(S()).theta,Math.PI);schedule()};
+$('toV2').onclick=()=>{stopSpin();ang=mod(eigSym(S()).theta+Math.PI/2,Math.PI);schedule()};
+$('reset').onclick=()=>{stopSpin();st={...DEF};ang=60/DEG;showRef=true;$('showRef').checked=true;syncCtl();schedule();snap3()};
+$('showRef').addEventListener('change',e=>{showRef=e.target.checked;schedule()});
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{guess=b.dataset.g;document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('f2box').classList.remove('locked');schedule()});
+
+// ── 滑块（两组同步） ──
+function syncCtl(){for(const inp of document.querySelectorAll('input[data-k]'))inp.value=st[inp.dataset.k];
+  for(const s of ['','2']){$('sx'+s+'Out').textContent=st.sx.toFixed(2);$('sy'+s+'Out').textContent=st.sy.toFixed(2);$('rho'+s+'Out').textContent=f2(st.rho)}}
+document.querySelectorAll('input[data-k]').forEach(inp=>inp.addEventListener('input',()=>{st[inp.dataset.k]=Number(inp.value);syncCtl();schedule();snap3()}));
+
+// ── 图 3：三步动态演示 ──
+const f3=$('f3'),Z3=gaussPairs(31,300),R3=3;
+let pos=0,playing=false,speed='mid',last=0,hold=0,raf3=0;
+const FRAME={slow:100,mid:50,fast:25},HOLD=800;
+const stepOf=p=>p<=1e-9?0:Math.ceil(p-1e-9);
+function drawF3(){const W=f3.clientWidth;if(!W)return;const Sg=S(),e=eigSym(Sg),sc=isScalar(Sg),M=stepM(Sg,pos),m=8,s=W-2*m,X=x=>m+(x+R3)/(2*R3)*s,Y=y=>m+(R3-y)/(2*R3)*s,fs=W<420?11:12;
+  const seg=(x1,y1,x2,y2)=>{const [a,b]=app(M,x1,y1),[c,d]=app(M,x2,y2);return`<line x1="${X(a).toFixed(1)}" y1="${Y(b).toFixed(1)}" x2="${X(c).toFixed(1)}" y2="${Y(d).toFixed(1)}"/>`};
+  const grid=[];for(let i=-4;i<=4;i++){const c=i/2;grid.push(seg(c,-2,c,2),seg(-2,c,2,c))}
+  const circ=(T)=>{let d='';for(let i=0;i<=120;i++){const t=TAU*i/120,[x,y]=app(T,Math.cos(t),Math.sin(t));d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)}return d+'Z'};
+  const th=sc?0:e.theta,[p1x,p1y]=app(M,Math.cos(th),Math.sin(th)),[p2x,p2y]=app(M,-Math.sin(th),Math.cos(th));
+  f3.innerHTML=`<defs>${rough}<clipPath id="cl3"><rect x="${m}" y="${m}" width="${s}" height="${s}"/></clipPath></defs>
+  <g filter="url(#rough)"><rect x="${m}" y="${m}" width="${s}" height="${s}" rx="5" fill="none" stroke="var(--line)" stroke-width="1.2"/></g>
+  <g stroke="var(--muted)" stroke-width="1" opacity=".5"><line x1="${m}" x2="${m+s}" y1="${Y(0)}" y2="${Y(0)}"/><line y1="${m}" y2="${m+s}" x1="${X(0)}" x2="${X(0)}"/></g>
+  <g fill="var(--muted)" font-size="${fs}">${[-2,-1,1,2].map(v=>`<text x="${X(v)}" y="${Y(0)+14}" text-anchor="middle">${v<0?'−'+(-v):v}</text><text x="${X(0)-5}" y="${Y(v)+4}" text-anchor="end">${v<0?'−'+(-v):v}</text>`).join('')}</g>
+  <g clip-path="url(#cl3)">
+   <g stroke="var(--line)" stroke-width="1.1" opacity=".95">${grid.join('')}</g>
+   <g fill="var(--muted)" fill-opacity=".45">${Z3.map(([a,b])=>{const [x,y]=app(M,a,b);return`<circle cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="2.3"/>`}).join('')}</g>
+   <path d="${circ(cholL(st.sx,st.sy,st.rho))}" fill="none" stroke="var(--plum)" stroke-width="1.5" stroke-dasharray="6 5"/>
+   <path d="${circ(M)}" fill="none" stroke="var(--plum)" stroke-width="2.6"/>
+   ${sc?'':`<circle cx="${X(p1x)}" cy="${Y(p1y)}" r="6" fill="var(--plum)" stroke="var(--paper)" stroke-width="1.5"/><circle cx="${X(p2x)}" cy="${Y(p2y)}" r="6" fill="var(--rose)" stroke="var(--paper)" stroke-width="1.5"/>
+   <text class="halo" x="${X(p1x)+9}" y="${Y(p1y)-8}" fill="var(--plum)" font-size="${fs+2}" font-weight="700">v₁</text><text class="halo" x="${X(p2x)+9}" y="${Y(p2y)-8}" fill="var(--rose)" font-size="${fs+2}" font-weight="700">v₂</text>`}</g>`;
+  // 配文
+  const k=stepOf(pos),T=f1(Math.abs(th*DEG)),cw=th>0?'顺时针':'逆时针',ccw=th>0?'逆时针':'顺时针',r1=Math.sqrt(e.l1),r2=Math.sqrt(e.l2);
+  const say=[sc?'起点：单位圆，和一团圆圆的标准正态点。现在 Σ 在每个方向上拉伸得一样多，没有特定的特征方向。':'起点：单位圆，和一团圆圆的标准正态点。两个彩色点标出 Σ 的特征方向 v₁、v₂。',
+    sc?'第 1 步：Σ 在每个方向上拉伸得一样多，不需要旋转。':Math.abs(th)<1e-9?'第 1 步：v₁ 已经对准 x 轴，不需要旋转。':`第 1 步：${cw}转 ${T}°，让 v₁ 对准 x 轴、v₂ 对准 y 轴。圆还是圆，但网格和彩色点转过来了。`,
+    sc?`第 2 步：沿两个方向都变为原来的 ${f2(r1)} 倍，圆还是圆，只是${r1>=1?'变大':'变小'}了。`:`第 2 步：沿 x 轴变为原来的 √λ₁ = ${f2(r1)} 倍，沿 y 轴变为原来的 √λ₂ = ${f2(r2)} 倍。圆变成了一个不倾斜的椭圆。`,
+    sc?'第 3 步：Σ 在每个方向上拉伸得一样多，不需要旋转。圆和虚线的 1σ 圆完全重合；那团点也变成了第 1 页的样子。':Math.abs(th)<1e-9?'第 3 步：不需要转回。椭圆和虚线的 1σ 椭圆完全重合；那团点也变成了第 1 页的样子。':`第 3 步：再${ccw}转回 ${T}°。椭圆和虚线的 1σ 椭圆完全重合；那团点也变成了第 1 页的样子。`];
+  $('stepNo').textContent=k===0?'起点':`第 ${k} 步 / 共 3 步`;
+  if($('say3').dataset.k!==String(k)+say[k]){$('say3').textContent=say[k];$('say3').dataset.k=String(k)+say[k]}
+  if(pos>=3-1e-9){const H=stepM(Sg,3),HH=mul(H,H),mat=(A,cls)=>`<span class="mat sm">${[A[0][0],A[0][1],A[1][0],A[1][1]].map(v=>`<span class="${cls}">${f2(v)}</span>`).join('')}</span>`;
+    $('end3').innerHTML=`三步合起来的矩阵是 Σ<sup>1/2</sup> =${mat(H,'k')}，它自己乘自己 =${mat(HH,'k')}，正好等于 Σ。`}
+  else $('end3').textContent='';
+  f3.setAttribute('aria-label',`图 3：${k===0?'起点':'第 '+k+' 步'}`)}
+
+function setPlay(on){playing=on;$('play').textContent=on?'暂停':'播放';$('play').setAttribute('aria-pressed',on);if(on){last=performance.now();hold=0;if(!raf3)raf3=requestAnimationFrame(loop3)}}
+function loop3(now){raf3=0;if(!playing)return;
+  if(hold>0){hold-=now-last;last=now}
+  else while(now-last>=FRAME[speed]){last+=FRAME[speed];pos=Math.min(3,Math.round((pos+1/30)*30)/30);
+    if(pos>=3){drawF3();setPlay(false);return}
+    // 到达一步的终点时停留一会儿，方便读配文
+    if(Math.abs(pos-Math.round(pos))<1e-9){hold=HOLD;last=now;break}}
+  drawF3();raf3=requestAnimationFrame(loop3)}
+$('play').onclick=()=>{if(playing){setPlay(false);return}if(pos>=3)pos=0;drawF3();setPlay(true)};
+$('prev').onclick=()=>{setPlay(false);pos=Math.max(0,Math.ceil(pos-1e-9)-1);drawF3()};
+$('next').onclick=()=>{setPlay(false);pos=Math.min(3,Math.floor(pos+1e-9)+1);drawF3()};
+$('reset3').onclick=()=>{setPlay(false);pos=0;drawF3()};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speed=b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+// 参数改变时：回到当前步骤的终点重新画
+function snap3(){setPlay(false);pos=Math.ceil(pos-1e-9);drawF3()}
+function applyReduce(){const r=reduce.matches;$('play').hidden=r;$('speedBox').hidden=r;if(r)setPlay(false)}
+reduce.addEventListener('change',applyReduce);applyReduce();
+// 切到别的标签页时暂停
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPlay(false);stopSpin()}});
+
+// ── 图 4：非对称矩阵的反例 ──
+function drawF4(){const svg=$('f4'),W=svg.clientWidth;if(!W)return;const A=[[1.5,1],[0,.8]],ev=eigGen(A),sv=svdAxes(A),m=10,s=W-2*m,R=2.2,X=x=>m+(x+R)/(2*R)*s,Y=y=>m+(R-y)/(2*R)*s;
+  let d='';for(let i=0;i<=120;i++){const t=TAU*i/120,[x,y]=app(A,Math.cos(t),Math.sin(t));d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(y).toFixed(1)}
+  const line=(t,len,c,dash,wd)=>`<line x1="${X(-len*Math.cos(t))}" y1="${Y(-len*Math.sin(t))}" x2="${X(len*Math.cos(t))}" y2="${Y(len*Math.sin(t))}" stroke="${c}" stroke-width="${wd}" stroke-dasharray="${dash}"/>`;
+  const a1=Math.atan2(ev[0].v[1],ev[0].v[0]),a2=Math.atan2(ev[1].v[1],ev[1].v[0]);
+  const lab=(t,c,txt)=>{const u=Math.cos(t)>=0?1:-1;return`<text class="halo" x="${X(u*1.5*Math.cos(t))}" y="${Y(u*1.5*Math.sin(t))-7}" text-anchor="middle" fill="${c}" font-size="12" font-weight="700">${txt}</text>`};
+  svg.innerHTML=`<defs><clipPath id="cl4"><rect x="${m}" y="${m}" width="${s}" height="${s}"/></clipPath></defs><rect x="${m}" y="${m}" width="${s}" height="${s}" rx="5" fill="none" stroke="var(--line)"/>
+  <g clip-path="url(#cl4)"><g stroke="var(--muted)" opacity=".4"><line x1="${m}" x2="${m+s}" y1="${Y(0)}" y2="${Y(0)}"/><line y1="${m}" y2="${m+s}" x1="${X(0)}" x2="${X(0)}"/></g>
+  <circle cx="${X(0)}" cy="${Y(0)}" r="${X(1)-X(0)}" fill="none" stroke="var(--muted)" opacity=".5"/>
+  <path d="${d}Z" fill="none" stroke="var(--ochre)" stroke-width="2.2"/>
+  ${line(sv.theta,sv.s1*1.12,'var(--muted)','5 4',1.4)}${line(sv.theta+Math.PI/2,sv.s2*1.25,'var(--muted)','5 4',1.4)}
+  ${line(a1,3,'var(--plum)','none',1.8)}${line(a2,3,'var(--rose)','none',1.8)}</g>${lab(a1,'var(--plum)','λ = '+f2(ev[0].l))}${lab(a2,'var(--rose)','λ = '+f2(ev[1].l))}`;
+  $('f4txt').innerHTML=`A 的两个特征值是 ${f2(ev[0].l)} 和 ${f2(ev[1].l)}，两条特征方向的夹角是 <b>${f1(lineGap(a1,a2)*DEG)}°</b>，不是 90°。A 把单位圆变成的椭圆，长轴指向 ${f1(sv.theta*DEG)}°、半轴长 ${f2(sv.s1)} 和 ${f2(sv.s2)}；第一条特征方向偏离长轴 <b>${f1(lineGap(a1,sv.theta)*DEG)}°</b>，第二条偏离短轴 <b>${f1(lineGap(a2,sv.theta+Math.PI/2)*DEG)}°</b>。`}
+
+// ── 启动 ──
+syncCtl();
+const ro=new ResizeObserver(()=>{schedule();drawF3();drawF4()});
+ro.observe($('f1box'));ro.observe($('f2box'));ro.observe($('f3box'));ro.observe($('f4'));
+schedule();drawF3();
+})();
+</script>
+</body>
+</html>
