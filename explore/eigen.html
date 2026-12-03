@@ -11,7 +11,12 @@
 /* VOICE: 安静、个人、带点好奇心的个人实验网站 Qirious
    IDEA: 转动一个向量，找出矩阵只拉伸、不转动的方向；再把“圆 → 椭圆”拆成转、拉伸、转回三步
    PICTURE: 单位圆上的向量 v 和它的像 Σv，以及 Σ 把单位圆变成的椭圆
-   COLOUR and TYPE: 雾紫（v₁、λ₁）/ 灰玫瑰（v₂、λ₂）/ 赭黄（Σv）/ 墨色（v）
+   COLOUR and TYPE: 配色（除专题色外按本页需要分配）
+     雾紫 --plum：专题色（链接、焦点框、ρ 滑块、动态解释左边线）；第一特征方向 v₁ 与 λ₁；图 3 里被变换的单位圆和目标 1σ 椭圆
+     灰玫瑰 --rose：第二特征方向 v₂ 与 λ₂
+     赭黄 --ochre：Σv（向量、偏转角、长度读数）和矩阵作用后的椭圆（图 1 的 Σ、图 4 的 A）
+     墨色 --ink：向量 v、σx 与 σy 的滑块、矩阵里的数字、图 2 的拉伸倍数曲线（本页不区分 x、y 方向）
+     灰 --muted：坐标、单位圆、12 个参考方向、图 3 的点、图 4 的椭圆轴
    LAYOUT: 标题 → 先猜 → 大图 + 侧栏 + 曲线 → 解释 → 三步动画 → 深入 */
 :root{color-scheme:light dark;
 --bg:light-dark(#F7F3EC,#1F1D1B);--paper:light-dark(#FFFDF9,#292724);--ink:light-dark(#2F2C28,#ECE5D8);
@@ -44,17 +49,19 @@ button:hover{border-color:var(--muted)}button:focus-visible,input:focus-visible,
 button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 button[hidden]{display:none}
 .lab{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;align-items:start}
-@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+/* 窄屏：拆掉两栏，按 图 1 → 滑块 → 图 2 → 矩阵 → 数值 排 */
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr);gap:16px}.lab>.col,.lab>.side{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}}
 .col{display:grid;gap:16px}
 .sheet{background:var(--paper);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -22px rgba(90,70,50,.28);padding:14px}
 .hint{font:500 19px "Caveat",cursive;color:var(--muted);padding:2px 6px}
 .side{display:grid;gap:16px}
 .ctl label{display:flex;justify-content:space-between;font-size:15px;margin-bottom:2px}
 .ctl output{font:700 22px/1 "Caveat",cursive;color:var(--plum)}
-.ctl .cx,.ctl output.cx{color:var(--teal)}.ctl .cy,.ctl output.cy{color:var(--ochre)}.ctl .cr{color:var(--plum)}
+/* 这一页不区分 x、y 方向：σx、σy 和矩阵都用墨色 */
+.ctl .cx,.ctl output.cx,.ctl .cy,.ctl output.cy{color:var(--ink)}.ctl .cr{color:var(--plum)}
 .ctl label .sym{font-family:"Nunito",sans-serif;font-weight:700}
 input[type=range]{width:100%;height:44px;accent-color:var(--plum);margin:0}
-input.rx{accent-color:var(--teal)}input.ry{accent-color:var(--ochre)}
+input.rx,input.ry{accent-color:var(--ink)}
 .toggles{display:grid;gap:4px;margin:6px 0 10px}
 .toggles label{display:flex;justify-content:flex-start;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer;margin:0}
 .toggles input{width:20px;height:20px;accent-color:var(--plum)}
@@ -92,7 +99,7 @@ a{color:var(--plum)}
 .mat::before,.mat::after{content:"";position:absolute;top:0;bottom:0;width:7px;border:1.5px solid var(--ink)}
 .mat::before{left:0;border-right:0;border-radius:4px 0 0 4px}.mat::after{right:0;border-left:0;border-radius:0 4px 4px 0}
 .mat span{font:700 18px/1.5 "Nunito";text-align:right;min-width:4.2ch;padding:0 4px;font-variant-numeric:tabular-nums}
-.mat .x{color:var(--teal)}.mat .y{color:var(--ochre)}.mat .xy{color:var(--plum)}.mat .k{color:var(--ink)}
+.mat span{color:var(--ink)}
 .mat.sm span{font-size:15px;min-width:3.6ch}
 
 /* 图 1 */
@@ -162,20 +169,20 @@ a{color:var(--plum)}
     <h2>动手试</h2>
     <div class="lab">
       <div class="col">
-        <div class="sheet">
+        <div class="sheet o1">
           <div class="f1box" id="f1box"><svg id="f1" role="img" aria-label="向量 v 与 Σv"><g id="f1dyn"></g>
             <g id="hdl" tabindex="0" role="slider" aria-label="向量 v 的方向（用左右方向键转动，按住 Shift 每次转 10 度）" aria-valuemin="0" aria-valuemax="359" aria-valuenow="60"><circle class="hit" r="22" fill="transparent"/><circle class="ring" r="8" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.4"/></g></svg></div>
           <div class="figcap"><b>图 1</b>　拖动黑色向量 v（只改方向，长度始终为 1），黄色向量是 Σv。黄色虚线椭圆是 Σ 把整个单位圆变成的样子，它的半轴是 λ₁、λ₂，比第 1 页的 1σ 椭圆（半轴 √λ₁、√λ₂）更长更扁，但方向相同。</div>
-          <div class="hint">拖动 v 尖端的圆形把手（也可以点它后用方向键）· 浅色箭头是另外 12 个方向和它们的像</div>
+          <div class="hint">拖动 v 尖端的圆形把手（也可以点它后用方向键）· 浅色箭头是另外 12 个方向，黄色小圆点是它们的像，虚线把每个方向和它的像连起来</div>
         </div>
-        <div class="sheet">
+        <div class="sheet o3">
           <div class="f2box locked" id="f2box"><svg id="f2" role="img" aria-label="v 转半圈时，Σv 与 v 的夹角和拉伸倍数"></svg><div class="lock">先猜一下，再揭晓</div></div>
           <div class="figcap"><b>图 2</b>　让 v 转半圈：上图是 Σv 偏离 v 的角度，下图是 Σv 的长度。两条竖线是特征方向。</div>
           <div class="hint">点图上任意位置，图 1 里的 v 会跳到那个方向。</div>
         </div>
       </div>
-      <aside class="side">
-        <div class="sheet ctl">
+      <div class="side">
+        <div class="sheet ctl o2">
           <label for="sx"><span>x 的标准差 <span class="sym cx">σx</span></span><output id="sxOut" class="cx">1.50</output></label>
           <input type="range" id="sx" class="rx" data-k="sx" min="0.3" max="1.8" step="0.05" value="1.5">
           <label for="sy"><span>y 的标准差 <span class="sym cy">σy</span></span><output id="syOut" class="cy">1.00</output></label>
@@ -185,11 +192,11 @@ a{color:var(--plum)}
           <div class="toggles"><label><input type="checkbox" id="showRef" checked>显示更多方向</label></div>
           <div class="row"><button id="spin">自动转一圈</button><button id="toV1" hidden>跳到 v₁</button><button id="toV2" hidden>跳到 v₂</button><button id="reset">恢复默认</button></div>
         </div>
-        <div class="sheet">
+        <div class="sheet o4">
           <div class="matrow"><span class="lhs">Σ =</span><div class="mat" id="matS"><span class="x"></span><span class="xy"></span><span class="xy"></span><span class="y"></span></div></div>
           <p class="cap">和第 1 页相同：左上 σx²，右下 σy²，非对角 ρσxσy。</p>
         </div>
-        <div class="sheet">
+        <div class="sheet o5">
           <div class="nums">
             <div class="num"><span>v 的方向 φ</span><strong id="phiOut">–</strong></div>
             <div class="num sv"><span>Σv 与 v 的夹角</span><strong id="angOut">–</strong></div>
@@ -200,7 +207,7 @@ a{color:var(--plum)}
           </div>
           <p class="cap">夹角为正表示 Σv 在 v 的逆时针一侧。θ 和第 1 页“长轴与 x 轴的夹角”是同一个数。</p>
         </div>
-      </aside>
+      </div>
     </div>
   </div>
 </main>
@@ -405,7 +412,7 @@ function drawF1(){const W=svg1.clientWidth;if(!W)return false;const Sg=S(),e=eig
   h+=`<path d="${ep}Z" fill="none" stroke="var(--ochre)" stroke-width="1.6" stroke-dasharray="6 5"/>`;
   // 12 个参考方向
   if(showRef)for(let i=0;i<12;i++){const t=TAU*i/12,ux=Math.cos(t),uy=Math.sin(t),[sx_,sy_]=app(M,ux,uy),[A,B]=P(ux,uy),[C,D]=P(sx_,sy_);
-    h+=`<line x1="${A}" y1="${B}" x2="${C}" y2="${D}" stroke="var(--muted)" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>${arrow(ux,uy,'var(--muted)',1.2,'mM',.45)}<line x1="${cx}" y1="${cy}" x2="${C}" y2="${D}" stroke="var(--ochre)" stroke-width="1.2" opacity=".4"/><circle cx="${C}" cy="${D}" r="2.2" fill="var(--ochre)" opacity=".6"/>`}
+    h+=`<line x1="${A}" y1="${B}" x2="${C}" y2="${D}" stroke="var(--muted)" stroke-width=".8" stroke-dasharray="2 3" opacity=".7"/>${arrow(ux,uy,'var(--muted)',1.2,'mM',.45)}<circle cx="${C}" cy="${D}" r="2.2" fill="var(--ochre)" opacity=".6"/>`}
   // 特征方向（猜之后）
   // 特征方向（猜之后）；标签放在离 Σv 尖端更远的那一端，避免和“Σv”挤在一起
   if(guess&&!sc){for(const [t,c,lab] of [[e.theta,'var(--plum)','v₁'],[e.theta+Math.PI/2,'var(--rose)','v₂']]){let ux=Math.cos(t),uy=Math.sin(t);const [A,B]=P(-ux*Rc*1.5,-uy*Rc*1.5),[C,D]=P(ux*Rc*1.5,uy*Rc*1.5);
@@ -420,7 +427,19 @@ function drawF1(){const W=svg1.clientWidth;if(!W)return false;const Sg=S(),e=eig
   const [WX,WY]=P(wx,wy);h+=`<text class="halo" x="${WX+(wx>=0?8:-8)}" y="${WY+(wy>=0?-8:16)}" text-anchor="${wx>=0?'start':'end'}" fill="var(--ochre)" font-size="${fs+2}" font-weight="700">Σv</text>`;
   // 夹角弧
   if(!aligned){const r=Math.max(14,Math.min(60,.55*Math.min(k,len*k))),a0=ang,a1=ang+al,[A,B]=[cx+r*Math.cos(a0),cy-r*Math.sin(a0)],[C,D]=[cx+r*Math.cos(a1),cy-r*Math.sin(a1)],am=(a0+a1)/2;
-    h+=`<path d="M${A} ${B}A${r} ${r} 0 0 ${al>0?0:1} ${C} ${D}" fill="none" stroke="var(--ochre)" stroke-width="2"/><text class="halo" x="${cx+(r+16)*Math.cos(am)}" y="${cy-(r+16)*Math.sin(am)+4}" text-anchor="middle" fill="var(--ochre)" font-size="${fs+1}" font-weight="700">${f1(al*DEG)}°</text>`}
+    // 夹角标签不要压住把手、Σv 尖端和“Σv”文字
+    const txt=f1(al*DEG)+'°',hw=.31*(fs+1)*txt.length+3,hh=.5*(fs+1)+3,[HX0,HY0]=P(vx,vy),[TX0,TY0]=P(wx,wy);
+    const sw=.62*(fs+2)*2,sl=TX0+(wx>=0?8:-8-sw),st_=TY0+(wy>=0?-8:16)-(fs+2)*.8;  // “Σv”文字的框（左、上）
+    const boxGap=(x,y,L,T,Wd,Ht)=>Math.hypot(Math.max(Math.abs(L+Wd/2-x)-hw-Wd/2,0),Math.max(Math.abs(T+Ht/2-y)-hh-Ht/2,0));
+    const clear=(x,y)=>Math.min(boxGap(x,y,HX0-14,HY0-14,28,28),boxGap(x,y,TX0-8,TY0-8,16,16),boxGap(x,y,sl,st_,sw,(fs+2)*1.1));
+    // 在弧周围取一圈候选位置，按离首选位置（弧外侧中点）的远近排序，选第一个放得下的；都放不下时选最空的
+    const pref=[cx+(r+16)*Math.cos(am),cy-(r+16)*Math.sin(am)],cands=[];
+    for(const q of [r+16,r+30,k+30,k+50,len*k+30])for(const d of [0,.35,-.35,.7,-.7,1.1,-1.1,1.6,-1.6,2.2,-2.2,Math.PI]){const x=cx+q*Math.cos(am+d),y=cy-q*Math.sin(am+d);
+      if(x>hw+2&&x<W-hw-2&&y>hh+2&&y<W-hh-2)cands.push([x,y])}
+    cands.sort((p,q)=>Math.hypot(p[0]-pref[0],p[1]-pref[1])-Math.hypot(q[0]-pref[0],q[1]-pref[1]));
+    let [LX,LY]=cands.find(([x,y])=>clear(x,y)>=3)||cands.reduce((b,c)=>clear(...c)>clear(...b)?c:b,pref);
+    LX=Math.max(hw+2,Math.min(W-hw-2,LX));LY=Math.max(hh+2,Math.min(W-hh-2,LY));
+    h+=`<path d="M${A} ${B}A${r} ${r} 0 0 ${al>0?0:1} ${C} ${D}" fill="none" stroke="var(--ochre)" stroke-width="2"/><text class="halo" x="${LX.toFixed(1)}" y="${(LY+4).toFixed(1)}" text-anchor="middle" fill="var(--ochre)" font-size="${fs+1}" font-weight="700">${txt}</text>`}
   else{const l=sc?e.l1:onV1?e.l1:e.l2,msg=sc?`每个方向都没变！Σv = ${f2(l)}·v`:`方向没变！Σv = λ${onV1?'₁':'₂'}v，λ${onV1?'₁':'₂'} = ${f2(l)}`;
     h+=`<text class="halo" x="${cx}" y="${cy+half-8}" text-anchor="middle" fill="${sc||onV1?'var(--plum)':'var(--rose)'}" font-size="${fs+3}" font-weight="700">${msg}</text>`}
   dyn.innerHTML=h;
@@ -475,8 +494,10 @@ function drawSide(){const Sg=S(),e=eigSym(Sg),M=Smat(Sg),sc=isScalar(Sg),vx=Math
 
 function insight(){const Sg=S(),e=eigSym(Sg),sc=isScalar(Sg),out=[],vx=Math.cos(ang),vy=Math.sin(ang),[wx,wy]=app(Smat(Sg),vx,vy),al=signedAngle(Sg,vx,vy);
   const t1=mod(e.theta*DEG,180),t2=mod(t1+90,180);
-  if(guess){if(sc)out.push(`你猜的是“${names[guess]}”。现在 Σ 是单位矩阵的 c 倍（c = ${f2(e.l1)}），它只把每个向量乘上同一个数、不转动，所以每个方向都是特征方向，“每个方向都是”才是对的${guess==='all'?'，和你的猜测一致':''}。`);
-    else out.push(`你猜的是“${names[guess]}”。在当前的 Σ 下，有两条方向满足 Σv 与 v 共线：θ = ${f1(Math.min(t1,t2))}° 和 ${f1(Math.max(t1,t2))}°，它们正好互相垂直${guess==='two'?'，和你的猜测一致':''}。`)}
+  // 第一句：两条特征方向的方向角都取 [0°, 180°)；再说明哪条是 v₁，以及它对应的 θ（ρ < 0 时 θ 为负，和侧栏、第四句一致）
+  if(guess){if(sc)out.push(`你猜的是“${names[guess]}”。现在 Σ 是单位矩阵的 c 倍（c = ${f2(e.l1)}），它只把每个向量乘上同一个数、不转动，所以每个方向都是特征方向，“每个方向都是”才是对的${guess==='all'?'，和你的猜测一致。':'，和你的猜测不太一样。'}`);
+    else{const th=e.theta*DEG,v1note=th<0?`其中 ${f1(t1)}° 那条是 v₁（拉伸最多），侧栏里记作 θ = ${f1(th)}°：同一条直线，从 x 轴顺时针量。`:`其中 ${f1(t1)}° 那条是 v₁（拉伸最多），也就是侧栏里的 θ = ${f1(th)}°。`;
+      out.push(`你猜的是“${names[guess]}”。在当前的 Σ 下，有两条方向满足 Σv 与 v 共线，两条特征方向的方向角分别是 ${f1(Math.min(t1,t2))}° 和 ${f1(Math.max(t1,t2))}°，正好互相垂直${guess==='two'?'，和你的猜测一致。':'，和你的猜测不太一样。'}${v1note}`)}}
   if(sc)out.push(`现在 v 指向 φ = ${f1(mod(ang*DEG,180))}°，Σv 和它方向相同，只是长度变成 ${f2(e.l1)} 倍。`);
   else if(Math.abs(al*DEG)<.5){const one=lineGap(ang,e.theta)<=lineGap(ang,e.theta+Math.PI/2),l=one?e.l1:e.l2;
     out.push(`现在 v 正好在 v${one?'₁':'₂'} 上，Σv 只是把它${l>=1?'拉长了':'缩短为原来的'} λ${one?'₁':'₂'} = ${f2(l)} 倍，方向没变。`)}
